@@ -894,6 +894,40 @@
                   }
                 }
               },
+              "createdById": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "deactivatedAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "deactivatedById": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "deactivationReason": {
+                "nullable": true,
+                "type": {
+                  "codecId": "sql/varchar@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "length": 500
+                  }
+                }
+              },
               "email": {
                 "nullable": true,
                 "type": {
@@ -1076,6 +1110,18 @@
               "fields": {
                 "createdAt": {
                   "column": "created_at"
+                },
+                "createdById": {
+                  "column": "created_by_id"
+                },
+                "deactivatedAt": {
+                  "column": "deactivated_at"
+                },
+                "deactivatedById": {
+                  "column": "deactivated_by_id"
+                },
+                "deactivationReason": {
+                  "column": "deactivation_reason"
                 },
                 "email": {
                   "column": "email"
@@ -2106,6 +2152,32 @@
                     "precision": 3
                   }
                 },
+                "created_by_id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": true
+                },
+                "deactivated_at": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "deactivated_by_id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": true
+                },
+                "deactivation_reason": {
+                  "codecId": "sql/varchar@1",
+                  "dataType": "pg/varchar",
+                  "nullable": true,
+                  "typeParams": {
+                    "length": 500
+                  }
+                },
                 "email": {
                   "codecId": "pg/text@1",
                   "dataType": "pg/text",
@@ -2283,7 +2355,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "d514fc2161c3a13e5a470e611da80b03a635ad88c7a02f985bf23bd4ecc382a7"
+    "storageHash": "1b8cc2d10a61c02ecb6dac99d672ec608db846d84afa3b585e4b47f8ce6e4696"
   },
   "execution": {
     "executionHash": "f8051d3c7b28e03b953af18f0954b2820f78da3596a5c2c8613b0e3ce6b203e4",

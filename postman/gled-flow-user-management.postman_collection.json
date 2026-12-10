@@ -1,0 +1,630 @@
+{
+  "info": {
+    "name": "Gled Flow — User Management (USR-01..09)",
+    "description": "Covers the nine User Management endpoints under /api/users. Run \"Setup > Login as Admin\" first — it captures {{accessToken}} and {{adminUserId}} for every other request. staffRoleId/ceoRoleId/adminRoleId below are this deployment's seeded Role ids (Role.name is unique, so re-seeding on a fresh DB keeps the same rows if the seed script is unchanged; otherwise look them up via GET /users and replace the variables).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000/api" },
+    { "key": "accessToken", "value": "" },
+    { "key": "adminUserId", "value": "" },
+    { "key": "adminIdentifier", "value": "admin" },
+    { "key": "adminPassword", "value": "CHANGE_ME" },
+    { "key": "staffRoleId", "value": "f3b2cb1b-3ad5-41f5-aa61-002f99d4f147" },
+    { "key": "ceoRoleId", "value": "ccc48b62-8c90-4005-acb4-94b0a14b15de" },
+    { "key": "adminRoleId", "value": "ed22d66e-2cbf-494e-9ad4-49f67af3f8a9" },
+    { "key": "testUsername", "value": "postman_rahul" },
+    { "key": "testUserId", "value": "" },
+    { "key": "testUserPermissionsVersion", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "Setup",
+      "item": [
+        {
+          "name": "Login as Admin",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"identifier\":\"{{adminIdentifier}}\",\"password\":\"{{adminPassword}}\"}"
+            },
+            "url": "{{baseUrl}}/auth/login"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json().data;",
+                  "pm.collectionVariables.set('accessToken', data.accessToken);",
+                  "pm.collectionVariables.set('adminUserId', data.me.user.id);",
+                  "pm.test('admin has user:manage', () => pm.expect(data.me.permissions).to.include('user:manage'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "USR-01 List Users",
+      "item": [
+        {
+          "name": "List defaults",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/users"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": { "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));", "pm.test('has meta.page', () => pm.expect(pm.response.json().meta.page).to.eql(1));"] }
+            }
+          ]
+        },
+        {
+          "name": "Search by name/email/username/phone",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/users?search=admin"
+          }
+        },
+        {
+          "name": "Filter by role + status",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/users?roleId={{staffRoleId}}&status=active"
+          }
+        },
+        {
+          "name": "Sort by lastActiveAt desc",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/users?sortBy=lastActiveAt&sortOrder=desc"
+          }
+        },
+        {
+          "name": "Paginate",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/users?page=1&limit=1"
+          }
+        },
+        {
+          "name": "Invalid sortBy -> 400",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/users?sortBy=bogus"
+          },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('status 400', () => pm.response.to.have.status(400));"] } }]
+        },
+        {
+          "name": "Invalid limit -> 400",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/users?limit=0"
+          },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('status 400', () => pm.response.to.have.status(400));"] } }]
+        },
+        {
+          "name": "No access token -> 401",
+          "request": { "method": "GET", "url": "{{baseUrl}}/users" },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('status 401', () => pm.response.to.have.status(401));"] } }]
+        }
+      ]
+    },
+    {
+      "name": "USR-02 Create User",
+      "item": [
+        {
+          "name": "Create Staff with default permissions",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\":\"Rahul Nair\",\"username\":\"{{testUsername}}\",\"phone\":\"9847000000\",\"roleId\":\"{{staffRoleId}}\",\"temporaryPassword\":\"Temp1234\"}"
+            },
+            "url": "{{baseUrl}}/users"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('status 201', () => pm.response.to.have.status(201));",
+                  "const data = pm.response.json().data;",
+                  "pm.collectionVariables.set('testUserId', data.id);",
+                  "pm.test('mustChangePassword true', () => pm.expect(data.mustChangePassword).to.eql(true));",
+                  "pm.test('phone normalized to E.164', () => pm.expect(data.phone).to.eql('+919847000000'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create Staff with custom permissions (dependency auto-add)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\":\"Custom Perms\",\"username\":\"postman_customperms\",\"roleId\":\"{{staffRoleId}}\",\"temporaryPassword\":\"Temp1234\",\"permissions\":[\"dashboard:view\",\"customer:create\"]}"
+            },
+            "url": "{{baseUrl}}/users"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('status 201', () => pm.response.to.have.status(201));",
+                  "pm.test('customer:view auto-added', () => pm.expect(pm.response.json().data.permissions).to.include('customer:view'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Missing email and username -> 422",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"name\":\"No Identifier\",\"roleId\":\"{{staffRoleId}}\",\"temporaryPassword\":\"Temp1234\"}" },
+            "url": "{{baseUrl}}/users"
+          },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('status 422', () => pm.response.to.have.status(422));"] } }]
+        },
+        {
+          "name": "Duplicate username -> 409",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\":\"Dup\",\"username\":\"{{testUsername}}\",\"roleId\":\"{{staffRoleId}}\",\"temporaryPassword\":\"Temp1234\"}"
+            },
+            "url": "{{baseUrl}}/users"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('status 409', () => pm.response.to.have.status(409));",
+                  "pm.test('code USER_USERNAME_TAKEN', () => pm.expect(pm.response.json().code).to.eql('USER_USERNAME_TAKEN'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Invalid role -> 422",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\":\"Bad Role\",\"username\":\"postman_badrole\",\"roleId\":\"00000000-0000-7000-8000-000000000000\",\"temporaryPassword\":\"Temp1234\"}"
+            },
+            "url": "{{baseUrl}}/users"
+          },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('status 422', () => pm.response.to.have.status(422));"] } }]
+        },
+        {
+          "name": "Weak temporary password -> 422",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\":\"Weak Pw\",\"username\":\"postman_weakpw\",\"roleId\":\"{{staffRoleId}}\",\"temporaryPassword\":\"weak\"}"
+            },
+            "url": "{{baseUrl}}/users"
+          },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('status 422', () => pm.response.to.have.status(422));"] } }]
+        },
+        {
+          "name": "Experience-forbidden permission on CEO role -> 422",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"name\":\"CEO Test\",\"username\":\"postman_ceotest\",\"roleId\":\"{{ceoRoleId}}\",\"temporaryPassword\":\"Temp1234\",\"permissions\":[\"dashboard:view\"]}"
+            },
+            "url": "{{baseUrl}}/users"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('status 422', () => pm.response.to.have.status(422));",
+                  "pm.test('code PERMISSION_NOT_ALLOWED_FOR_EXPERIENCE', () => pm.expect(pm.response.json().code).to.eql('PERMISSION_NOT_ALLOWED_FOR_EXPERIENCE'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "USR-03 Get User Detail",
+      "item": [
+        {
+          "name": "Retrieve existing user",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/users/{{testUserId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json().data;",
+                  "pm.test('no passwordHash field', () => pm.expect(data.passwordHash).to.be.undefined);",
+                  "pm.collectionVariables.set('testUserPermissionsVersion', data.permissionsVersion ?? 1);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Retrieve nonexistent user -> 404",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/users/00000000-0000-7000-8000-000000000099"
+          },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('status 404', () => pm.response.to.have.status(404));"] } }]
+        }
+      ]
+    },
+    {
+      "name": "USR-04 Update User",
+      "item": [
+        {
+          "name": "Update name only",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"name\":\"Rahul Kumar\"}" },
+            "url": "{{baseUrl}}/users/{{testUserId}}"
+          },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('status 200', () => pm.response.to.have.status(200));"] } }]
+        },
+        {
+          "name": "Change role -> overrides reset + permissionsVersion increments",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"roleId\":\"{{ceoRoleId}}\"}" },
+            "url": "{{baseUrl}}/users/{{testUserId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('permissions reset to new role defaults', () => pm.expect(pm.response.json().data.permissions).to.eql([]));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Change own role -> 409 USER_CANNOT_CHANGE_OWN_ROLE",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"roleId\":\"{{staffRoleId}}\"}" },
+            "url": "{{baseUrl}}/users/{{adminUserId}}"
+          },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('status 409', () => pm.response.to.have.status(409));"] } }]
+        },
+        {
+          "name": "No fields -> 422",
+          "request": {
+            "method": "PATCH",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{}" },
+            "url": "{{baseUrl}}/users/{{testUserId}}"
+          },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('status 422', () => pm.response.to.have.status(422));"] } }]
+        }
+      ]
+    },
+    {
+      "name": "USR-05 Deactivate",
+      "item": [
+        {
+          "name": "Deactivate an active user",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"reason\":\"Left the company\"}" },
+            "url": "{{baseUrl}}/users/{{testUserId}}/deactivate"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('status is inactive', () => pm.expect(pm.response.json().data.status).to.eql('inactive'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Deactivate already-inactive user -> 409",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/users/{{testUserId}}/deactivate"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('status 409', () => pm.response.to.have.status(409));",
+                  "pm.test('code USER_ALREADY_INACTIVE', () => pm.expect(pm.response.json().code).to.eql('USER_ALREADY_INACTIVE'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Deactivate self -> 409",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/users/{{adminUserId}}/deactivate"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('status 409', () => pm.response.to.have.status(409));",
+                  "pm.test('code USER_CANNOT_DEACTIVATE_SELF', () => pm.expect(pm.response.json().code).to.eql('USER_CANNOT_DEACTIVATE_SELF'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "USR-06 Reactivate",
+      "item": [
+        {
+          "name": "Reactivate inactive user",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/users/{{testUserId}}/reactivate"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('status active', () => pm.expect(pm.response.json().data.status).to.eql('active'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reactivate already-active user -> 409",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/users/{{testUserId}}/reactivate"
+          },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('status 409', () => pm.response.to.have.status(409));"] } }]
+        }
+      ]
+    },
+    {
+      "name": "USR-07 Reset Password",
+      "item": [
+        {
+          "name": "Weak temporary password -> 422",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"temporaryPassword\":\"weak\"}" },
+            "url": "{{baseUrl}}/users/{{testUserId}}/reset-password"
+          },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('status 422', () => pm.response.to.have.status(422));"] } }]
+        },
+        {
+          "name": "Reset another user's password",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"temporaryPassword\":\"NewTemp#99\"}" },
+            "url": "{{baseUrl}}/users/{{testUserId}}/reset-password"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('mustChangePassword true, no password echoed', () => {",
+                  "  const data = pm.response.json().data;",
+                  "  pm.expect(data.mustChangePassword).to.eql(true);",
+                  "  pm.expect(Object.keys(data)).to.eql(['mustChangePassword']);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Reset own password -> 409 USER_USE_CHANGE_PASSWORD",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"temporaryPassword\":\"Whatever123\"}" },
+            "url": "{{baseUrl}}/users/{{adminUserId}}/reset-password"
+          },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('status 409', () => pm.response.to.have.status(409));"] } }]
+        }
+      ]
+    },
+    {
+      "name": "USR-08 Get Permissions",
+      "item": [
+        {
+          "name": "Retrieve effective permissions",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }],
+            "url": "{{baseUrl}}/users/{{testUserId}}/permissions"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json().data;",
+                  "pm.collectionVariables.set('testUserPermissionsVersion', data.permissionsVersion);",
+                  "pm.test('has role/effective/overrides/permissionsVersion', () => {",
+                  "  pm.expect(data).to.have.all.keys('role', 'effective', 'overrides', 'permissionsVersion');",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "USR-09 Replace Permissions",
+      "item": [
+        {
+          "name": "Stale permissionsVersion -> 409",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"permissions\":[\"dashboard:view\"],\"permissionsVersion\":999999}" },
+            "url": "{{baseUrl}}/users/{{testUserId}}/permissions"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('status 409', () => pm.response.to.have.status(409));",
+                  "pm.test('code PERMISSIONS_VERSION_CONFLICT', () => pm.expect(pm.response.json().code).to.eql('PERMISSIONS_VERSION_CONFLICT'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Submit unknown permission -> 422",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"permissions\":[\"not:real\"],\"permissionsVersion\":{{testUserPermissionsVersion}}}" },
+            "url": "{{baseUrl}}/users/{{testUserId}}/permissions"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('status 422', () => pm.response.to.have.status(422));",
+                  "pm.test('code PERMISSION_UNKNOWN', () => pm.expect(pm.response.json().code).to.eql('PERMISSION_UNKNOWN'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Save changed permissions (grant + revoke a role default)",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\"permissions\":[\"dashboard:view\",\"report:view\"],\"permissionsVersion\":{{testUserPermissionsVersion}}}"
+            },
+            "url": "{{baseUrl}}/users/{{testUserId}}/permissions"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('status 200', () => pm.response.to.have.status(200));",
+                  "const data = pm.response.json().data;",
+                  "pm.test('permissionsVersion incremented', () => pm.expect(data.permissionsVersion).to.eql(Number(pm.collectionVariables.get('testUserPermissionsVersion')) + 1));",
+                  "pm.collectionVariables.set('testUserPermissionsVersion', data.permissionsVersion);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Remove the last Admin's user:manage -> 409 USER_LAST_ADMIN",
+          "request": {
+            "method": "PUT",
+            "header": [{ "key": "Authorization", "value": "Bearer {{accessToken}}" }, { "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"permissions\":[\"dashboard:view\"],\"permissionsVersion\":1}" },
+            "url": "{{baseUrl}}/users/{{adminUserId}}/permissions"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('status 409', () => pm.response.to.have.status(409));",
+                  "pm.test('code USER_LAST_ADMIN', () => pm.expect(pm.response.json().code).to.eql('USER_LAST_ADMIN'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Cross-cutting auth/authorization (all 9 endpoints)",
+      "item": [
+        {
+          "name": "Invalid token -> 401",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer not-a-real-token" }],
+            "url": "{{baseUrl}}/users"
+          },
+          "event": [{ "listen": "test", "script": { "exec": ["pm.test('status 401', () => pm.response.to.have.status(401));"] } }]
+        }
+      ]
+    }
+  ]
+}
