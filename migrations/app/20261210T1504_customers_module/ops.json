@@ -1,0 +1,205 @@
+[
+  {
+    "id": "column.public.customers.created_by",
+    "label": "Add column \"created_by\" to \"customers\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "created_by",
+        "table": "customers"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"created_by\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "customers",
+          "created_by"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"created_by\" on \"customers\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"created_by\"",
+        "sql": "ALTER TABLE \"public\".\"customers\" ADD COLUMN \"created_by\" uuid"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"created_by\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "customers",
+          "created_by"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"created_by\" on \"customers\""
+        }
+      },
+      {
+        "description": "verify column \"created_by\" has type \"uuid\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "customers",
+          "created_by",
+          "uuid"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.customers.updated_by",
+    "label": "Add column \"updated_by\" to \"customers\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "updated_by",
+        "table": "customers"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"updated_by\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "customers",
+          "updated_by"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"updated_by\" on \"customers\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"updated_by\"",
+        "sql": "ALTER TABLE \"public\".\"customers\" ADD COLUMN \"updated_by\" uuid"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"updated_by\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "customers",
+          "updated_by"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"updated_by\" on \"customers\""
+        }
+      },
+      {
+        "description": "verify column \"updated_by\" has type \"uuid\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "customers",
+          "updated_by",
+          "uuid"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "extension.pg_trgm",
+    "label": "Create extension \"pg_trgm\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "objectType": "dependency",
+        "name": "pg_trgm"
+      }
+    },
+    "precheck": [
+      {
+        "description": "verify extension \"pg_trgm\" is not installed",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_extension\" WHERE \"extname\" = $1) AS \"result\"",
+        "params": [
+          "pg_trgm"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "extension \"pg_trgm\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create extension \"pg_trgm\"",
+        "sql": "CREATE EXTENSION IF NOT EXISTS \"pg_trgm\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "confirm extension \"pg_trgm\" is installed",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_extension\" WHERE \"extname\" = $1) AS \"result\"",
+        "params": [
+          "pg_trgm"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "extension \"pg_trgm\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "index.customers.idx_customers_name_trgm",
+    "label": "Create GIN trigram index \"idx_customers_name_trgm\" on \"customers\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "idx_customers_name_trgm",
+        "table": "customers"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"idx_customers_name_trgm\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"idx_customers_name_trgm\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"idx_customers_name_trgm\"",
+        "sql": "CREATE INDEX \"idx_customers_name_trgm\" ON \"public\".\"customers\" USING GIN (\"name\" gin_trgm_ops)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"idx_customers_name_trgm\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"idx_customers_name_trgm\""
+        ]
+      }
+    ]
+  }
+]

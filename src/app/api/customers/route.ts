@@ -1,64 +1,27 @@
-import { NextRequest } from "next/server";
-import { z } from "zod";
-import { created, fail, paginate, paginated, parsePagination, simulateLatency } from "@/lib/api-response";
-import { customers, nextId } from "@/lib/mock-db";
-import type { Customer } from "@/types";
+import type { NextRequest, NextResponse } from 'next/server';
 
-const createSchema = z.object({
-  name: z.string().min(1, "Name is required"),
-  phone: z.string().min(7, "Enter a valid phone number"),
-  email: z.string().email("Enter a valid email").optional().or(z.literal("")),
-  company: z.string().optional(),
-  address: z.string().optional(),
-  notes: z.string().optional(),
-});
+import { handleRoute, readJsonBody, success } from '@/lib/common/http';
+import { parseQuery } from '@/lib/common/validation';
+import { parseBody } from '@/lib/common/validation';
+import { CustomerPermission } from '@/lib/customers/constants';
+import { createCustomer, listCustomers } from '@/lib/customers/customer.service';
+import { customerCreateSchema, customerListQuerySchema } from '@/lib/customers/schemas';
 
-export async function GET(req: NextRequest) {
-  await simulateLatency();
-  const { searchParams } = new URL(req.url);
-  const { page, limit } = parsePagination(searchParams);
-  const q = searchParams.get("q")?.toLowerCase().trim();
-  const status = searchParams.get("status");
-
-  let rows = [...customers];
-  if (q) {
-    rows = rows.filter(
-      (c) =>
-        c.name.toLowerCase().includes(q) ||
-        c.phone.toLowerCase().includes(q) ||
-        c.email?.toLowerCase().includes(q)
+// CUS-01 — Customer list and Add Income customer search (stats computed in PostgreSQL).
+export function GET(req: NextRequest): Promise<NextResponse> {
+  return handleRoute(req, [CustomerPermission.View], async ({ actor, requestId }) => {
+    const { items, meta } = await listCustomers(
+      actor,
+      parseQuery(customerListQuerySchema, req.nextUrl.searchParams),
     );
-  }
-  if (status === "active" || status === "inactive") {
-    rows = rows.filter((c) => c.status === status);
-  }
-  rows.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-
-  return paginated(paginate(rows, page, limit));
+    return success(items, requestId, { meta });
+  });
 }
 
-export async function POST(req: NextRequest) {
-  await simulateLatency();
-  const body = await req.json().catch(() => null);
-  const parsed = createSchema.safeParse(body);
-  if (!parsed.success) {
-    return fail("Validation failed", 422, parsed.error.flatten().fieldErrors);
-  }
-
-  const customer: Customer = {
-    id: nextId("cus"),
-    name: parsed.data.name,
-    phone: parsed.data.phone,
-    email: parsed.data.email || undefined,
-    company: parsed.data.company,
-    address: parsed.data.address,
-    notes: parsed.data.notes,
-    totalSpent: 0,
-    totalOrders: 0,
-    lastOrderAt: null,
-    status: "active",
-    createdAt: new Date().toISOString(),
-  };
-  customers.unshift(customer);
-  return created(customer, "Customer added successfully");
+// CUS-02 — Create / quick-add.
+export function POST(req: NextRequest): Promise<NextResponse> {
+  return handleRoute(req, [CustomerPermission.Create], async ({ audit, requestId }) => {
+    const input = parseBody(customerCreateSchema, await readJsonBody(req));
+    return success(await createCustomer(audit, input), requestId, { status: 201 });
+  });
 }

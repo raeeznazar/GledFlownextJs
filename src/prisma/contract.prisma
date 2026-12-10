@@ -32,6 +32,47 @@ enum PermissionOverrideEffect {
   revoked = "revoked"
 }
 
+enum EntityStatus {
+  @@type("pg/text@1")
+
+  active   = "active"
+  inactive = "inactive"
+}
+
+enum CategoryKind {
+  @@type("pg/text@1")
+
+  income  = "income"
+  expense = "expense"
+}
+
+enum ItemType {
+  @@type("pg/text@1")
+
+  product = "product"
+  service = "service"
+}
+
+// Closed application enum (spec section 6): not a user-configurable table.
+enum TransactionType {
+  @@type("pg/text@1")
+
+  income  = "income"
+  expense = "expense"
+  refund  = "refund"
+}
+
+// `draft` is reserved (D-20) and not creatable in Phase 1.
+enum TransactionStatus {
+  @@type("pg/text@1")
+
+  completed          = "completed"
+  partially_refunded = "partially_refunded"
+  refunded           = "refunded"
+  cancelled          = "cancelled"
+  draft              = "draft"
+}
+
 // =============================================
 // 1. BUSINESS SETTINGS
 // One settings record per deployment
@@ -135,6 +176,11 @@ model User {
   sessions            Session[]
   passwordResetTokens PasswordResetToken[]
   auditLogs           AuditLog[]
+
+  transactionsRecorded  Transaction[]    @relation("TransactionRecordedBy")
+  transactionsUpdated   Transaction[]    @relation("TransactionUpdatedBy")
+  transactionsCancelled Transaction[]    @relation("TransactionCancelledBy")
+  idempotencyKeys       IdempotencyKey[]
 
   // At least one login identifier is required
   @@check(
@@ -264,13 +310,287 @@ model AuditLog {
   ipAddress  String?               @map("ip_address")
   userAgent  String?               @map("user_agent")
 
+  // Transaction-module extensions (all nullable so existing rows stay valid).
+  // userId = actor, createdAt = occurred_at, metadata stays for security events.
+  entityLabel String(storage: varchar, length: 120)? @map("entity_label")
+  changes     Json(storage: jsonb)?
+  reason      String(storage: varchar, length: 500)?
+  requestId   String(storage: varchar, length: 64)?  @map("request_id")
+  platform    String(storage: varchar, length: 32)?
+
   createdAt DateTime @default(now()) @onCreate(now()) @map("created_at")
 
   user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
 
+  @@index([entityType, entityId, createdAt])
+  @@index([requestId])
   @@index([userId])
   @@index([action])
   @@index([entityType, entityId])
   @@index([createdAt])
   @@map("audit_logs")
+}
+
+// =============================================
+// 10. CATEGORIES (master data)
+// =============================================
+
+model Category {
+  id        Uuid         @id @onCreate(uuid(7))
+  name      String(storage: varchar, length: 60)
+  kind      CategoryKind
+  sortOrder Int          @default(0) @map("sort_order")
+  status    EntityStatus @default(active)
+
+  // Actor ids (plain references, same convention as users.created_by_id). The audit log
+  // carries the full history; these are the quick "who created / last changed" pointers.
+  createdById Uuid? @map("created_by")
+  updatedById Uuid? @map("updated_by")
+
+  createdAt DateTime           @default(now()) @onCreate(now()) @map("created_at")
+  updatedAt temporal.UpdatedAt @map("updated_at")
+
+  subcategories Subcategory[]
+  items         Item[]
+  transactions  Transaction[]
+
+  // Category names are unique per kind, case-insensitively
+  @@index(expression: sql`kind, lower(name)`, unique: true, name: "categories_kind_name_lower_unique")
+  @@index([kind, status, sortOrder])
+  @@map("categories")
+}
+
+// =============================================
+// 11. SUBCATEGORIES
+// =============================================
+
+model Subcategory {
+  id         Uuid         @id @onCreate(uuid(7))
+  categoryId Uuid         @map("category_id")
+  name       String(storage: varchar, length: 60)
+  sortOrder  Int          @default(0) @map("sort_order")
+  status     EntityStatus @default(active)
+
+  createdById Uuid? @map("created_by")
+  updatedById Uuid? @map("updated_by")
+
+  createdAt DateTime           @default(now()) @onCreate(now()) @map("created_at")
+  updatedAt temporal.UpdatedAt @map("updated_at")
+
+  category     Category      @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  items        Item[]
+  transactions Transaction[]
+
+  @@index(expression: sql`category_id, lower(name)`, unique: true, name: "subcategories_category_name_lower_unique")
+  @@index([categoryId, status, sortOrder])
+  @@map("subcategories")
+}
+
+// =============================================
+// 12. ITEMS (products and services)
+// =============================================
+
+model Item {
+  id            Uuid         @id @onCreate(uuid(7))
+  name          String(storage: varchar, length: 100)
+  itemType      ItemType     @map("item_type")
+  categoryId    Uuid         @map("category_id")
+  subcategoryId Uuid?        @map("subcategory_id")
+  defaultPrice  Decimal(precision: 14, scale: 2) @default(sql`0`) @map("default_price")
+  standardCost  Decimal(precision: 14, scale: 2)? @map("standard_cost")
+  status        EntityStatus @default(active)
+  createdById   Uuid?        @map("created_by")
+  updatedById   Uuid?        @map("updated_by")
+
+  createdAt DateTime           @default(now()) @onCreate(now()) @map("created_at")
+  updatedAt temporal.UpdatedAt @map("updated_at")
+
+  category     Category      @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  subcategory  Subcategory?  @relation(fields: [subcategoryId], references: [id], onDelete: Restrict)
+  transactions Transaction[]
+
+  @@index(expression: sql`lower(name)`, unique: true, name: "items_name_lower_unique")
+  @@index([status, categoryId])
+  @@index([subcategoryId])
+  @@check(expression: sql`default_price >= 0`, name: "items_default_price_non_negative")
+  @@check(expression: sql`standard_cost IS NULL OR standard_cost >= 0`, name: "items_standard_cost_non_negative")
+  @@map("items")
+}
+
+// =============================================
+// 13. CUSTOMERS
+// =============================================
+
+model Customer {
+  id     Uuid         @id @onCreate(uuid(7))
+  name   String(storage: varchar, length: 100)
+  phone  String(storage: varchar, length: 20)?
+  email  String(storage: varchar, length: 160)?
+  notes  String(storage: varchar, length: 500)?
+  status EntityStatus @default(active)
+
+  // Actor ids: plain references (same convention as categories and users.created_by_id).
+  createdById Uuid? @map("created_by")
+  updatedById Uuid? @map("updated_by")
+
+  createdAt DateTime           @default(now()) @onCreate(now()) @map("created_at")
+  updatedAt temporal.UpdatedAt @map("updated_at")
+
+  transactions Transaction[]
+
+  @@index([phone], unique: true, where: sql`phone IS NOT NULL`, name: "customers_phone_unique")
+  @@index([status])
+  @@map("customers")
+}
+
+// =============================================
+// 14. PAYMENT METHODS
+// =============================================
+
+model PaymentMethod {
+  id        Uuid         @id @onCreate(uuid(7))
+  name      String(storage: varchar, length: 60)
+  sortOrder Int          @default(0) @map("sort_order")
+  status    EntityStatus @default(active)
+
+  createdAt DateTime           @default(now()) @onCreate(now()) @map("created_at")
+  updatedAt temporal.UpdatedAt @map("updated_at")
+
+  transactions Transaction[]
+
+  @@index(expression: sql`lower(name)`, unique: true, name: "payment_methods_name_lower_unique")
+  @@map("payment_methods")
+}
+
+// =============================================
+// 15. TRANSACTIONS (financial ledger)
+// One database per business: no business_id by design.
+// =============================================
+
+model Transaction {
+  id                    Uuid              @id @onCreate(uuid(7))
+  referenceNo           String(storage: varchar, length: 32) @unique @map("reference_no")
+  type                  TransactionType
+  status                TransactionStatus @default(completed)
+  occurredAt            DateTime          @map("occurred_at")
+
+  categoryId            Uuid?             @map("category_id")
+  subcategoryId         Uuid?             @map("subcategory_id")
+  itemId                Uuid?             @map("item_id")
+  customerId            Uuid?             @map("customer_id")
+  payeeName             String(storage: varchar, length: 120)? @map("payee_name")
+
+  quantity              Decimal(precision: 12, scale: 3) @default(sql`1`)
+  unitPrice             Decimal(precision: 14, scale: 2) @map("unit_price")
+  subtotal              Decimal(precision: 14, scale: 2)
+  discountAmount        Decimal(precision: 14, scale: 2) @default(sql`0`) @map("discount_amount")
+  total                 Decimal(precision: 14, scale: 2)
+  unitCost              Decimal(precision: 14, scale: 2)? @map("unit_cost")
+
+  paymentMethodId       Uuid              @map("payment_method_id")
+  originalTransactionId Uuid?             @map("original_transaction_id")
+  refundReason          String(storage: varchar, length: 500)? @map("refund_reason")
+  refundedAmount        Decimal(precision: 14, scale: 2) @default(sql`0`) @map("refunded_amount")
+
+  remarks               String(storage: varchar, length: 500)?
+  printBill             Boolean           @default(false) @map("print_bill")
+
+  recordedById          Uuid              @map("recorded_by")
+  updatedById           Uuid?             @map("updated_by")
+  version               Int               @default(1)
+  cancelledAt           DateTime?         @map("cancelled_at")
+  cancelledById         Uuid?             @map("cancelled_by")
+  cancelledReason       String(storage: varchar, length: 500)? @map("cancelled_reason")
+
+  createdAt DateTime           @default(now()) @onCreate(now()) @map("created_at")
+  updatedAt temporal.UpdatedAt @map("updated_at")
+
+  category            Category?      @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  subcategory         Subcategory?   @relation(fields: [subcategoryId], references: [id], onDelete: Restrict)
+  item                Item?          @relation(fields: [itemId], references: [id], onDelete: Restrict)
+  customer            Customer?      @relation(fields: [customerId], references: [id], onDelete: Restrict)
+  paymentMethod       PaymentMethod  @relation(fields: [paymentMethodId], references: [id], onDelete: Restrict)
+  recordedBy          User           @relation("TransactionRecordedBy", fields: [recordedById], references: [id], onDelete: Restrict)
+  updatedBy           User?          @relation("TransactionUpdatedBy", fields: [updatedById], references: [id], onDelete: Restrict)
+  cancelledBy         User?          @relation("TransactionCancelledBy", fields: [cancelledById], references: [id], onDelete: Restrict)
+  originalTransaction Transaction?   @relation("TransactionRefunds", fields: [originalTransactionId], references: [id], onDelete: Restrict)
+  refunds             Transaction[]  @relation("TransactionRefunds")
+
+  @@index([occurredAt])
+  @@index([type, status, occurredAt])
+  @@index([categoryId, occurredAt])
+  @@index([subcategoryId])
+  @@index([itemId, occurredAt])
+  @@index([recordedById, occurredAt])
+  @@index([customerId, occurredAt])
+  @@index([paymentMethodId])
+  @@index([originalTransactionId])
+  @@index([updatedById])
+  @@index([cancelledById])
+
+  @@check(expression: sql`total >= 0`, name: "transactions_total_non_negative")
+  @@check(expression: sql`quantity > 0`, name: "transactions_quantity_positive")
+  @@check(expression: sql`unit_price >= 0 AND subtotal >= 0`, name: "transactions_amounts_non_negative")
+  @@check(expression: sql`discount_amount >= 0 AND discount_amount <= subtotal`, name: "transactions_discount_in_range")
+  @@check(expression: sql`total = subtotal - discount_amount`, name: "transactions_total_consistent")
+  @@check(expression: sql`refunded_amount >= 0 AND refunded_amount <= total`, name: "transactions_refunded_in_range")
+  @@check(
+    expression: sql`(type = 'refund') = (original_transaction_id IS NOT NULL)`,
+    name: "transactions_refund_requires_original"
+  )
+  @@check(
+    expression: sql`type <> 'refund' OR (total > 0 AND refund_reason IS NOT NULL AND refunded_amount = 0)`,
+    name: "transactions_refund_shape"
+  )
+  @@check(
+    expression: sql`type <> 'expense' OR (customer_id IS NULL AND item_id IS NULL AND discount_amount = 0 AND quantity = 1)`,
+    name: "transactions_expense_shape"
+  )
+  @@check(
+    expression: sql`status NOT IN ('partially_refunded', 'refunded') OR type = 'income'`,
+    name: "transactions_refund_status_income_only"
+  )
+  @@check(
+    expression: sql`(status = 'cancelled') = (cancelled_at IS NOT NULL)`,
+    name: "transactions_cancelled_consistent"
+  )
+  @@map("transactions")
+}
+
+// =============================================
+// 16. REFERENCE COUNTERS
+// Gap-free yearly sequence per transaction type
+// =============================================
+
+model ReferenceCounter {
+  type      TransactionType
+  year      Int
+  lastValue BigInt(as: number) @default(sql`0`) @map("last_value")
+
+  @@id([type, year])
+  @@map("reference_counters")
+}
+
+// =============================================
+// 17. IDEMPOTENCY KEYS
+// One database per business: unique (user_id, key)
+// =============================================
+
+model IdempotencyKey {
+  id             Uuid     @id @onCreate(uuid(7))
+  key            Uuid
+  userId         Uuid     @map("user_id")
+  endpoint       String(storage: varchar, length: 200)
+  requestHash    String(storage: varchar, length: 64) @map("request_hash")
+  responseStatus Int      @map("response_status")
+  responseBody   Json(storage: jsonb) @map("response_body")
+  expiresAt      DateTime @map("expires_at")
+
+  createdAt DateTime @default(now()) @onCreate(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, key])
+  @@index([expiresAt])
+  @@map("idempotency_keys")
 }

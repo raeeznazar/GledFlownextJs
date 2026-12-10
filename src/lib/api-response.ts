@@ -1,3 +1,7 @@
+/**
+ * Legacy response envelope (`{ success, message, data }`) used by the auth/users/roles routes.
+ * New domain routes use `success()` / `failure()` from `@/lib/common/http` (carries requestId).
+ */
 import { NextResponse } from "next/server";
 import type { ApiResponse, Paginated } from "@/types";
 

@@ -1,0 +1,1551 @@
+{
+  "info": {
+    "name": "Gled Flow - Dashboard (DSH-01)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3100"
+    }
+  ],
+  "item": [
+    {
+      "name": "00 Setup (run seed-txn-fixtures.ts --with-users and seed-dashboard-fixtures.ts first)",
+      "item": [
+        {
+          "name": "Login admin (all dashboard permissions)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('adminToken', pm.response.json().data.accessToken);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identifier\": \"txn.admin@example.test\",\n  \"password\": \"Passw0rd!x\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Login staff (view_own)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('staffToken', pm.response.json().data.accessToken);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identifier\": \"txn.staff@example.test\",\n  \"password\": \"Passw0rd!x\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Login staff2 (view_own)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('staff2Token', pm.response.json().data.accessToken);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identifier\": \"txn.staff2@example.test\",\n  \"password\": \"Passw0rd!x\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Login user without analytics:view",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('noAnalyticsToken', pm.response.json().data.accessToken);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identifier\": \"dsh.noanalytics@example.test\",\n  \"password\": \"Passw0rd!x\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Login user without transaction:view_all",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('noViewAllToken', pm.response.json().data.accessToken);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identifier\": \"dsh.noviewall@example.test\",\n  \"password\": \"Passw0rd!x\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Login user without dashboard:view",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('noDashToken', pm.response.json().data.accessToken);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identifier\": \"dsh.nodashboard@example.test\",\n  \"password\": \"Passw0rd!x\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Income category id",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('catId', pm.response.json().data.categories.income[0].id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/lookups"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Authentication",
+      "item": [
+        {
+          "name": "No token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/dashboard/summary"
+          }
+        },
+        {
+          "name": "Invalid token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 401', () => pm.response.to.have.status(401));",
+                  "pm.test('error code AUTH_TOKEN_INVALID', () => pm.expect(pm.response.json().error.code).to.eql('AUTH_TOKEN_INVALID'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer not.a.jwt"
+              }
+            ],
+            "url": "{{baseUrl}}/api/dashboard/summary"
+          }
+        },
+        {
+          "name": "Admin token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/dashboard/summary?date=2020-03-15"
+          }
+        },
+        {
+          "name": "Staff token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{staffToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/dashboard/summary?date=2020-03-15"
+          }
+        },
+        {
+          "name": "User without dashboard:view",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 403', () => pm.response.to.have.status(403));",
+                  "pm.test('error code PERMISSION_DENIED', () => pm.expect(pm.response.json().error.code).to.eql('PERMISSION_DENIED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{noDashToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/dashboard/summary?date=2020-03-15"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Permission-shaped response",
+      "item": [
+        {
+          "name": "Admin: activity + financials",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('both sections, scope all', () => { const d = pm.response.json().data; pm.expect(d.scope).to.eql('all'); pm.expect(d).to.have.property('activity'); pm.expect(d).to.have.property('financials'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/dashboard/summary?date=2020-03-15"
+          }
+        },
+        {
+          "name": "Staff: activity only, scope own, financials omitted",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('activity only', () => { const d = pm.response.json().data; pm.expect(d.scope).to.eql('own'); pm.expect(d).to.have.property('activity'); pm.expect(d).to.not.have.property('financials'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{staffToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/dashboard/summary?date=2020-03-15"
+          }
+        },
+        {
+          "name": "analytics:view missing: financials omitted",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('no financials, activity kept', () => { const d = pm.response.json().data; pm.expect(d).to.not.have.property('financials'); pm.expect(d.activity.transactionCount).to.eql(7); pm.expect(d.scope).to.eql('all'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{noAnalyticsToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/dashboard/summary?date=2020-03-15"
+          }
+        },
+        {
+          "name": "transaction:view_all missing: financials omitted",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('no financials, own scope', () => { const d = pm.response.json().data; pm.expect(d).to.not.have.property('financials'); pm.expect(d.scope).to.eql('own'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{noViewAllToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/dashboard/summary?date=2020-03-15"
+          }
+        },
+        {
+          "name": "Omitted, not zeroed (staff body has no money keys)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('no money anywhere in the staff payload', () => pm.expect(JSON.stringify(pm.response.json())).to.not.match(/netRevenue|collection|\"sales\"|profit/));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{staffToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/dashboard/summary?date=2020-03-15"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Date and compare parameters",
+      "item": [
+        {
+          "name": "No date parameter (today, business TZ)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('today + previous_day default', () => { const d = pm.response.json().data; pm.expect(d.date).to.match(/^\\d{4}-\\d{2}-\\d{2}$/); pm.expect(d.comparison.mode).to.eql('previous_day'); pm.expect(d.asOf).to.match(/[+-]\\d{2}:\\d{2}$/); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/dashboard/summary"
+          }
+        },
+        {
+          "name": "Valid date",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('echoes date', () => { const d = pm.response.json().data; pm.expect(d.date).to.eql('2020-03-15'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/dashboard/summary?date=2020-03-15"
+          }
+        },
+        {
+          "name": "Invalid date format",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 422', () => pm.response.to.have.status(422));",
+                  "pm.test('error code VALIDATION_FAILED', () => pm.expect(pm.response.json().error.code).to.eql('VALIDATION_FAILED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/dashboard/summary?date=15-03-2020"
+          }
+        },
+        {
+          "name": "Impossible date",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 422', () => pm.response.to.have.status(422));",
+                  "pm.test('error code VALIDATION_FAILED', () => pm.expect(pm.response.json().error.code).to.eql('VALIDATION_FAILED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/dashboard/summary?date=2026-02-30"
+          }
+        },
+        {
+          "name": "Future date refused",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 422', () => pm.response.to.have.status(422));",
+                  "pm.test('error code VALIDATION_FAILED', () => pm.expect(pm.response.json().error.code).to.eql('VALIDATION_FAILED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/dashboard/summary?date=2099-01-01"
+          }
+        },
+        {
+          "name": "Invalid compare value",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 422', () => pm.response.to.have.status(422));",
+                  "pm.test('error code VALIDATION_FAILED', () => pm.expect(pm.response.json().error.code).to.eql('VALIDATION_FAILED'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/dashboard/summary?date=2020-03-15&compare=weekly"
+          }
+        },
+        {
+          "name": "compare=previous_day",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('range = 14th', () => { const d = pm.response.json().data; pm.expect(d.comparison.previousRange.from).to.match(/^2020-03-14T00:00:00\\+05:30$/); pm.expect(d.comparison.previousRange.to).to.match(/^2020-03-15T00:00:00\\+05:30$/); pm.expect(d.financials.sales.previous).to.eql('102.10'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/dashboard/summary?date=2020-03-15&compare=previous_day"
+          }
+        },
+        {
+          "name": "compare=same_day_last_week",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('range = 8th', () => { const d = pm.response.json().data; pm.expect(d.comparison.previousRange.from).to.match(/^2020-03-08T00:00:00/); pm.expect(d.financials.sales.previous).to.eql('10.00'); pm.expect(d.financials.sales.changePct).to.eql(3415); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/dashboard/summary?date=2020-03-15&compare=same_day_last_week"
+          }
+        },
+        {
+          "name": "compare=none",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('no previous', () => { const d = pm.response.json().data; pm.expect(d.comparison).to.eql({mode:'none',previousRange:null}); pm.expect(d.financials.sales.previous).to.eql(null); pm.expect(d.financials.sales.changePct).to.eql(null); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/dashboard/summary?date=2020-03-15&compare=none"
+          }
+        },
+        {
+          "name": "Business-timezone midnight: 1.00 at 00:00 IST included, 2.00 at 23:59:59.999 prev day and 4.00 at next midnight excluded",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('sales 351.50', () => { const d = pm.response.json().data; pm.expect(d.financials.sales.value).to.eql('351.50'); pm.expect(d.financials.sales.previous).to.eql('102.10'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/dashboard/summary?date=2020-03-15"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Activity",
+      "item": [
+        {
+          "name": "Admin counts (income, expense, refund, total, me)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('counts', () => { const d = pm.response.json().data; pm.expect(d.activity).to.eql({transactionCount:7,incomeCount:4,expenseCount:2,refundCount:1,recordedByMeCount:2}); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/dashboard/summary?date=2020-03-15"
+          }
+        },
+        {
+          "name": "Cancelled rows excluded (cancelled income 80.00, expense 99.00, refund 5.00 not counted)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('excluded', () => { const d = pm.response.json().data; pm.expect(d.activity.transactionCount).to.eql(7); pm.expect(d.financials.sales.value).to.eql('351.50'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/dashboard/summary?date=2020-03-15"
+          }
+        },
+        {
+          "name": "Staff sees only own (3)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('own only', () => { const d = pm.response.json().data; pm.expect(d.activity).to.eql({transactionCount:3,incomeCount:2,expenseCount:0,refundCount:1,recordedByMeCount:3}); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{staffToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/dashboard/summary?date=2020-03-15"
+          }
+        },
+        {
+          "name": "Staff2 sees only own (2)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('own only', () => { const d = pm.response.json().data; pm.expect(d.activity).to.eql({transactionCount:2,incomeCount:1,expenseCount:1,refundCount:0,recordedByMeCount:2}); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{staff2Token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/dashboard/summary?date=2020-03-15"
+          }
+        },
+        {
+          "name": "Client cannot widen scope with recordedById",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('still own', () => { const d = pm.response.json().data; pm.expect(d.scope).to.eql('own'); pm.expect(d.activity.transactionCount).to.eql(3); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{staffToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/dashboard/summary?date=2020-03-15&recordedById=anyone&scope=all"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Financials",
+      "item": [
+        {
+          "name": "Sales / refunds / net / expenses / estimated profit",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('values', () => { const d = pm.response.json().data; const f=d.financials; pm.expect(f.sales.value).to.eql('351.50'); pm.expect(f.refunds.value).to.eql('25.00'); pm.expect(f.netRevenue.value).to.eql('326.50'); pm.expect(f.expenses.value).to.eql('40.10'); pm.expect(f.profit.value).to.eql('286.40'); pm.expect(Object.keys(f).sort()).to.eql(['collection','expenses','netRevenue','profit','refunds','sales']); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/dashboard/summary?date=2020-03-15"
+          }
+        },
+        {
+          "name": "Refund counted on its own date, not the sale date",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('25.00 only', () => { const d = pm.response.json().data; pm.expect(d.financials.refunds.value).to.eql('25.00'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/dashboard/summary?date=2020-03-15"
+          }
+        },
+        {
+          "name": "changePct and direction",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('pct', () => { const d = pm.response.json().data; const f=d.financials; pm.expect(f.sales).to.eql({value:'351.50',previous:'102.10',changePct:244.3,direction:'up'}); pm.expect(f.expenses.changePct).to.eql(100.5); pm.expect(f.profit.previous).to.eql('82.10'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/dashboard/summary?date=2020-03-15"
+          }
+        },
+        {
+          "name": "previous = 0 gives null changePct (refunds)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('null pct', () => { const d = pm.response.json().data; pm.expect(d.financials.refunds).to.eql({value:'25.00',previous:'0.00',changePct:null,direction:'up'}); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/dashboard/summary?date=2020-03-15"
+          }
+        },
+        {
+          "name": "Collection by payment method (income \u2212 refunds), no double counting",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('collection', () => { const d = pm.response.json().data; const c=d.financials.collection; pm.expect(c.total).to.eql('326.50'); pm.expect(c.total).to.eql(d.financials.netRevenue.value); pm.expect(c.byPaymentMethod.map(x=>[x.paymentMethod.name,x.amount])).to.eql([['UPI','175.00'],['Cash','151.50']]); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/dashboard/summary?date=2020-03-15"
+          }
+        },
+        {
+          "name": "Money is two-decimal strings",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('strings', () => { const d = pm.response.json().data; const f=d.financials; ['sales','refunds','netRevenue','expenses','profit'].forEach(k=>{pm.expect(f[k].value).to.be.a('string').and.match(/^-?\\d+\\.\\d{2}$/);}); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/dashboard/summary?date=2020-03-15"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Cache",
+      "item": [
+        {
+          "name": "Repeat identical request is served from cache (same asOf)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('asOf1', pm.response.json().data.asOf);",
+                  "pm.collectionVariables.set('count1', pm.response.json().data.activity.transactionCount);",
+                  "pm.collectionVariables.set('sales1', pm.response.json().data.financials.sales.value);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/dashboard/summary?compare=none"
+          }
+        },
+        {
+          "name": "Second identical request",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('cache hit: identical snapshot', () => pm.expect(pm.response.json().data.asOf).to.eql(pm.collectionVariables.get('asOf1')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/dashboard/summary?compare=none"
+          }
+        },
+        {
+          "name": "Own-scope isolation: staff",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('3', () => { const d = pm.response.json().data; pm.expect(d.activity.transactionCount).to.eql(3); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{staffToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/dashboard/summary?date=2020-03-15"
+          }
+        },
+        {
+          "name": "Own-scope isolation: staff2 (same query, different user)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('2', () => { const d = pm.response.json().data; pm.expect(d.activity.transactionCount).to.eql(2); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{staff2Token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/dashboard/summary?date=2020-03-15"
+          }
+        },
+        {
+          "name": "Financial response does not leak to staff after admin call",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('no financials', () => { const d = pm.response.json().data; pm.expect(d).to.not.have.property('financials'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{staffToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/dashboard/summary?date=2020-03-15"
+          }
+        },
+        {
+          "name": "Create income today",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('newId', pm.response.json().data.id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/transactions",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"income\",\n  \"categoryId\": \"{{catId}}\",\n  \"quantity\": \"1\",\n  \"unitPrice\": \"12.00\",\n  \"paymentMethodId\": \"01a2605c-8ea2-75d4-8e3e-279e45dbb47b\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Cache invalidated after create",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('count +1, sales +12.00', () => { const d = pm.response.json().data; pm.expect(d.activity.transactionCount).to.eql(pm.collectionVariables.get('count1')+1); pm.expect(parseFloat(d.financials.sales.value)).to.be.closeTo(parseFloat(pm.collectionVariables.get('sales1'))+12, 0.001); pm.collectionVariables.set('refunds1', d.financials.refunds.value); pm.collectionVariables.set('count2', d.activity.transactionCount); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/dashboard/summary?compare=none"
+          }
+        },
+        {
+          "name": "Create refund",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/transactions/{{newId}}/refunds",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"amount\": \"5.00\",\n  \"reason\": \"dashboard test\",\n  \"paymentMethodId\": \"01a2605c-8ea2-75d4-8e3e-279e45dbb47b\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Cache invalidated after refund",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('refund count +1, refunds +5.00', () => { const d = pm.response.json().data; pm.expect(d.activity.transactionCount).to.eql(pm.collectionVariables.get('count2')+1); pm.expect(parseFloat(d.financials.refunds.value)).to.be.closeTo(parseFloat(pm.collectionVariables.get('refunds1'))+5, 0.001); pm.collectionVariables.set('count3', d.activity.transactionCount); pm.collectionVariables.set('sales3', d.financials.sales.value); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/dashboard/summary?compare=none"
+          }
+        },
+        {
+          "name": "Create a second income (an income with active refunds cannot be cancelled)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('cancelId', pm.response.json().data.id);",
+                  "pm.collectionVariables.set('cancelVersion', pm.response.json().data.version);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/transactions",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"income\",\n  \"categoryId\": \"{{catId}}\",\n  \"quantity\": \"1\",\n  \"unitPrice\": \"7.00\",\n  \"paymentMethodId\": \"01a2605c-8ea2-75d4-8e3e-279e45dbb47b\"\n}"
+            }
+          }
+        },
+        {
+          "name": "Summary includes it",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('sales4', pm.response.json().data.financials.sales.value);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/dashboard/summary?compare=none"
+          }
+        },
+        {
+          "name": "Cancel it",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('cancelled', () => pm.expect(pm.response.json().data.status).to.eql('cancelled'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/transactions/{{cancelId}}/cancel",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"reason\": \"dashboard test cleanup\",\n  \"version\": {{cancelVersion}}\n}"
+            }
+          }
+        },
+        {
+          "name": "Cache invalidated after cancel (sales -7.00)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('sales back down by 7.00', () => { const d = pm.response.json().data; pm.expect(parseFloat(d.financials.sales.value)).to.be.closeTo(parseFloat(pm.collectionVariables.get('sales4'))-7, 0.001); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/dashboard/summary?compare=none"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,122 @@
+[
+  {
+    "id": "column.public.items.created_by",
+    "label": "Add column \"created_by\" to \"items\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "created_by",
+        "table": "items"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"created_by\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "items",
+          "created_by"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"created_by\" on \"items\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"created_by\"",
+        "sql": "ALTER TABLE \"public\".\"items\" ADD COLUMN \"created_by\" uuid"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"created_by\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "items",
+          "created_by"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"created_by\" on \"items\""
+        }
+      },
+      {
+        "description": "verify column \"created_by\" has type \"uuid\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "items",
+          "created_by",
+          "uuid"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.items.updated_by",
+    "label": "Add column \"updated_by\" to \"items\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "updated_by",
+        "table": "items"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"updated_by\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "items",
+          "updated_by"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"updated_by\" on \"items\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"updated_by\"",
+        "sql": "ALTER TABLE \"public\".\"items\" ADD COLUMN \"updated_by\" uuid"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"updated_by\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "items",
+          "updated_by"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"updated_by\" on \"items\""
+        }
+      },
+      {
+        "description": "verify column \"updated_by\" has type \"uuid\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "items",
+          "updated_by",
+          "uuid"
+        ]
+      }
+    ]
+  }
+]
