@@ -1,0 +1,404 @@
+[
+  {
+    "id": "column.public.categories.created_by",
+    "label": "Add column \"created_by\" to \"categories\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "created_by",
+        "table": "categories"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"created_by\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "categories",
+          "created_by"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"created_by\" on \"categories\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"created_by\"",
+        "sql": "ALTER TABLE \"public\".\"categories\" ADD COLUMN \"created_by\" uuid"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"created_by\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "categories",
+          "created_by"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"created_by\" on \"categories\""
+        }
+      },
+      {
+        "description": "verify column \"created_by\" has type \"uuid\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "categories",
+          "created_by",
+          "uuid"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.categories.updated_by",
+    "label": "Add column \"updated_by\" to \"categories\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "updated_by",
+        "table": "categories"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"updated_by\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "categories",
+          "updated_by"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"updated_by\" on \"categories\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"updated_by\"",
+        "sql": "ALTER TABLE \"public\".\"categories\" ADD COLUMN \"updated_by\" uuid"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"updated_by\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "categories",
+          "updated_by"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"updated_by\" on \"categories\""
+        }
+      },
+      {
+        "description": "verify column \"updated_by\" has type \"uuid\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "categories",
+          "updated_by",
+          "uuid"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.subcategories.created_by",
+    "label": "Add column \"created_by\" to \"subcategories\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "created_by",
+        "table": "subcategories"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"created_by\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "subcategories",
+          "created_by"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"created_by\" on \"subcategories\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"created_by\"",
+        "sql": "ALTER TABLE \"public\".\"subcategories\" ADD COLUMN \"created_by\" uuid"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"created_by\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "subcategories",
+          "created_by"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"created_by\" on \"subcategories\""
+        }
+      },
+      {
+        "description": "verify column \"created_by\" has type \"uuid\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "subcategories",
+          "created_by",
+          "uuid"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.subcategories.updated_by",
+    "label": "Add column \"updated_by\" to \"subcategories\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "updated_by",
+        "table": "subcategories"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"updated_by\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "subcategories",
+          "updated_by"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"updated_by\" on \"subcategories\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"updated_by\"",
+        "sql": "ALTER TABLE \"public\".\"subcategories\" ADD COLUMN \"updated_by\" uuid"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"updated_by\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "subcategories",
+          "updated_by"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"updated_by\" on \"subcategories\""
+        }
+      },
+      {
+        "description": "verify column \"updated_by\" has type \"uuid\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "subcategories",
+          "updated_by",
+          "uuid"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "alterType.categories.name",
+    "label": "Alter type of \"categories\".\"name\" to character varying(60)",
+    "operationClass": "destructive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "name",
+        "table": "categories"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"name\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "categories",
+          "name"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"name\" on \"categories\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "alter type of \"name\" to character varying(60)",
+        "sql": "ALTER TABLE \"public\".\"categories\" ALTER COLUMN \"name\" TYPE character varying(60) USING \"name\"::character varying(60)",
+        "meta": {
+          "convertedColumn": {
+            "table": "categories",
+            "column": "name",
+            "by": "cast"
+          }
+        }
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"name\" has type \"character varying(60)\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "categories",
+          "name",
+          "character varying(60)"
+        ]
+      }
+    ],
+    "meta": {
+      "warning": "TABLE_REWRITE"
+    }
+  },
+  {
+    "id": "alterType.subcategories.name",
+    "label": "Alter type of \"subcategories\".\"name\" to character varying(60)",
+    "operationClass": "destructive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "name",
+        "table": "subcategories"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"name\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "subcategories",
+          "name"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"name\" on \"subcategories\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "alter type of \"name\" to character varying(60)",
+        "sql": "ALTER TABLE \"public\".\"subcategories\" ALTER COLUMN \"name\" TYPE character varying(60) USING \"name\"::character varying(60)",
+        "meta": {
+          "convertedColumn": {
+            "table": "subcategories",
+            "column": "name",
+            "by": "cast"
+          }
+        }
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"name\" has type \"character varying(60)\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "subcategories",
+          "name",
+          "character varying(60)"
+        ]
+      }
+    ],
+    "meta": {
+      "warning": "TABLE_REWRITE"
+    }
+  },
+  {
+    "id": "index.subcategories.subcategories_category_id_status_sort_order_idx_94c0c427",
+    "label": "Create index \"subcategories_category_id_status_sort_order_idx_94c0c427\" on \"subcategories\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "subcategories_category_id_status_sort_order_idx_94c0c427",
+        "table": "subcategories"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"subcategories_category_id_status_sort_order_idx_94c0c427\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"subcategories_category_id_status_sort_order_idx_94c0c427\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"subcategories_category_id_status_sort_order_idx_94c0c427\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"subcategories_category_id_status_sort_order_idx_94c0c427\"",
+        "sql": "CREATE INDEX \"subcategories_category_id_status_sort_order_idx_94c0c427\" ON \"public\".\"subcategories\" (\"category_id\", \"status\", \"sort_order\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"subcategories_category_id_status_sort_order_idx_94c0c427\" exists on \"subcategories\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"subcategories_category_id_status_sort_order_idx_94c0c427\"",
+          "i",
+          "I",
+          "\"public\".\"subcategories\"",
+          "btree",
+          "[\"category_id\",\"status\",\"sort_order\"]"
+        ]
+      }
+    ]
+  }
+]

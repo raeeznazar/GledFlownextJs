@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Drawer } from "@/components/ui/Drawer";
 import { Button } from "@/components/ui/Button";
 import { Avatar } from "@/components/ui/Avatar";
@@ -17,19 +17,19 @@ const GROUPS: { title: string; keys: string[] }[] = [
   { title: "Settings", keys: ["settings.manage"] },
 ];
 
-export function PermissionsDrawer({
-  member,
-  onClose,
-}: {
+interface PermissionsDrawerProps {
   member: StaffMember | null;
   onClose: () => void;
-}) {
-  const [permissions, setPermissions] = useState<Permission[]>([]);
-  const updateStaff = useUpdateStaffMember();
+}
 
-  useEffect(() => {
-    if (member) setPermissions(member.permissions);
-  }, [member]);
+/** Remounts the body per member so its state starts from that member's permissions. */
+export function PermissionsDrawer({ member, onClose }: PermissionsDrawerProps) {
+  return <PermissionsDrawerBody key={member?.id ?? "none"} member={member} onClose={onClose} />;
+}
+
+function PermissionsDrawerBody({ member, onClose }: PermissionsDrawerProps) {
+  const [permissions, setPermissions] = useState<Permission[]>(member?.permissions ?? []);
+  const updateStaff = useUpdateStaffMember();
 
   const toggle = (key: string) => {
     setPermissions((prev) =>
