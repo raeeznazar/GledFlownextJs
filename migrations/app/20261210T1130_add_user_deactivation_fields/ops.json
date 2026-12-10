@@ -1,0 +1,242 @@
+[
+  {
+    "id": "column.public.users.created_by_id",
+    "label": "Add column \"created_by_id\" to \"users\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "created_by_id",
+        "table": "users"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"created_by_id\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "users",
+          "created_by_id"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"created_by_id\" on \"users\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"created_by_id\"",
+        "sql": "ALTER TABLE \"public\".\"users\" ADD COLUMN \"created_by_id\" uuid"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"created_by_id\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "users",
+          "created_by_id"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"created_by_id\" on \"users\""
+        }
+      },
+      {
+        "description": "verify column \"created_by_id\" has type \"uuid\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "users",
+          "created_by_id",
+          "uuid"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.users.deactivated_at",
+    "label": "Add column \"deactivated_at\" to \"users\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "deactivated_at",
+        "table": "users"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"deactivated_at\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "users",
+          "deactivated_at"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"deactivated_at\" on \"users\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"deactivated_at\"",
+        "sql": "ALTER TABLE \"public\".\"users\" ADD COLUMN \"deactivated_at\" timestamptz(3)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"deactivated_at\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "users",
+          "deactivated_at"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"deactivated_at\" on \"users\""
+        }
+      },
+      {
+        "description": "verify column \"deactivated_at\" has type \"timestamp(3) with time zone\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "users",
+          "deactivated_at",
+          "timestamp(3) with time zone"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.users.deactivated_by_id",
+    "label": "Add column \"deactivated_by_id\" to \"users\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "deactivated_by_id",
+        "table": "users"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"deactivated_by_id\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "users",
+          "deactivated_by_id"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"deactivated_by_id\" on \"users\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"deactivated_by_id\"",
+        "sql": "ALTER TABLE \"public\".\"users\" ADD COLUMN \"deactivated_by_id\" uuid"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"deactivated_by_id\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "users",
+          "deactivated_by_id"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"deactivated_by_id\" on \"users\""
+        }
+      },
+      {
+        "description": "verify column \"deactivated_by_id\" has type \"uuid\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "users",
+          "deactivated_by_id",
+          "uuid"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.users.deactivation_reason",
+    "label": "Add column \"deactivation_reason\" to \"users\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "deactivation_reason",
+        "table": "users"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"deactivation_reason\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "users",
+          "deactivation_reason"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"deactivation_reason\" on \"users\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"deactivation_reason\"",
+        "sql": "ALTER TABLE \"public\".\"users\" ADD COLUMN \"deactivation_reason\" character varying(500)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"deactivation_reason\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "users",
+          "deactivation_reason"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"deactivation_reason\" on \"users\""
+        }
+      },
+      {
+        "description": "verify column \"deactivation_reason\" has type \"character varying(500)\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "users",
+          "deactivation_reason",
+          "character varying(500)"
+        ]
+      }
+    ]
+  }
+]

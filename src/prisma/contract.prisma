@@ -119,6 +119,14 @@ model User {
   permissionsVersion Int        @default(1) @map("permissions_version")
   lastActiveAt       DateTime?  @map("last_active_at")
 
+  // Staff management (USR-02/USR-04/USR-05): who created this account, and
+  // deactivation bookkeeping. Plain id references (no declared relation) since
+  // they point back at this same model and carry no required back-reference.
+  createdById        Uuid?                                         @map("created_by_id")
+  deactivatedAt      DateTime?                                     @map("deactivated_at")
+  deactivatedById    Uuid?                                         @map("deactivated_by_id")
+  deactivationReason String(storage: varchar, length: 500)?        @map("deactivation_reason")
+
   createdAt DateTime           @default(now()) @onCreate(now()) @map("created_at")
   updatedAt temporal.UpdatedAt @map("updated_at")
 
