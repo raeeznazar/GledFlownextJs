@@ -29,8 +29,8 @@ export function created<T>(data: T, message = "Created successfully") {
   return NextResponse.json(body, { status: 201 });
 }
 
-export function fail(message: string, status = 400, errors?: Record<string, string[]>) {
-  const body: ApiResponse<null> = { success: false, message, data: null, errors };
+export function fail(message: string, status = 400, errors?: Record<string, string[]>, code?: string) {
+  const body: ApiResponse<null> = { success: false, message, data: null, errors, code };
   return NextResponse.json(body, { status });
 }
 
