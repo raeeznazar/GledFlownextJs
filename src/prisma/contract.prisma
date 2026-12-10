@@ -1,0 +1,268 @@
+// use prisma-8
+
+// =============================================
+// ENUMS
+// =============================================
+
+enum UserStatus {
+  @@type("pg/text@1")
+
+  active   = "active"
+  inactive = "inactive"
+}
+
+enum RoleStatus {
+  @@type("pg/text@1")
+
+  active   = "active"
+  inactive = "inactive"
+}
+
+enum RoleExperience {
+  @@type("pg/text@1")
+
+  operations  = "operations"
+  intelligence = "intelligence"
+}
+
+enum PermissionOverrideEffect {
+  @@type("pg/text@1")
+
+  granted = "granted"
+  revoked = "revoked"
+}
+
+// =============================================
+// 1. BUSINESS SETTINGS
+// One settings record per deployment
+// =============================================
+
+model BusinessSettings {
+  id             Uuid    @id @onCreate(uuid(7))
+  name           String(storage: varchar, length: 160)
+  businessType   String  @map("business_type")
+  currency       String(storage: varchar, length: 3) @default("INR")
+  timezone       String  @default("Asia/Kolkata")
+  setupCompleted Boolean @default(false) @map("setup_completed")
+
+  // Allows only one settings record in this database
+  singleton Boolean @default(true) @unique
+
+  createdAt DateTime           @default(now()) @onCreate(now()) @map("created_at")
+  updatedAt temporal.UpdatedAt @map("updated_at")
+
+  @@check(expression: sql`singleton = true`, name: "business_settings_only_one_row")
+  @@map("business_settings")
+}
+
+// =============================================
+// 2. ROLES
+// Examples: Admin, Staff, CEO, Accountant
+// =============================================
+
+model Role {
+  id          Uuid           @id @onCreate(uuid(7))
+  name        String         @map("name")
+  description String?
+  experience  RoleExperience @default(operations)
+  isSystem    Boolean        @default(false) @map("is_system")
+  status      RoleStatus     @default(active)
+
+  createdAt DateTime           @default(now()) @onCreate(now()) @map("created_at")
+  updatedAt temporal.UpdatedAt @map("updated_at")
+
+  users           User[]
+  rolePermissions RolePermission[]
+
+  // Role names are unique regardless of letter case
+  @@index(expression: sql`lower(name)`, unique: true, name: "roles_name_lower_unique")
+  @@map("roles")
+}
+
+// =============================================
+// 3. PERMISSIONS
+// Examples: transaction:create, user:delete
+// =============================================
+
+model Permission {
+  id          Uuid                  @id @onCreate(uuid(7))
+  key         String                @unique
+  module      String
+  label       String
+  operational Boolean               @default(true)
+  dependsOn   Json(storage: jsonb)? @map("depends_on")
+
+  createdAt DateTime           @default(now()) @onCreate(now()) @map("created_at")
+  updatedAt temporal.UpdatedAt @map("updated_at")
+
+  rolePermissions RolePermission[]
+  userOverrides   UserPermissionOverride[]
+
+  @@index([module])
+  @@map("permissions")
+}
+
+// =============================================
+// 4. USERS
+// =============================================
+
+model User {
+  id                 Uuid       @id @onCreate(uuid(7))
+  name               String(storage: varchar, length: 160)
+  email              String?
+  username           String?
+  phone              String?
+  passwordHash       String     @map("password_hash")
+  roleId             Uuid       @map("role_id")
+  status             UserStatus @default(active)
+  mustChangePassword Boolean    @default(false) @map("must_change_password")
+  permissionsVersion Int        @default(1) @map("permissions_version")
+  lastActiveAt       DateTime?  @map("last_active_at")
+
+  createdAt DateTime           @default(now()) @onCreate(now()) @map("created_at")
+  updatedAt temporal.UpdatedAt @map("updated_at")
+
+  role                Role                     @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  permissionOverrides UserPermissionOverride[]
+  sessions            Session[]
+  passwordResetTokens PasswordResetToken[]
+  auditLogs           AuditLog[]
+
+  // At least one login identifier is required
+  @@check(
+    expression: sql`email IS NOT NULL OR username IS NOT NULL`,
+    name: "users_email_or_username_required"
+  )
+
+  // Case-insensitive email uniqueness
+  @@index(
+    expression: sql`lower(email)`,
+    unique: true,
+    where: sql`email IS NOT NULL`,
+    name: "users_email_lower_unique"
+  )
+
+  // Case-insensitive username uniqueness
+  @@index(
+    expression: sql`lower(username)`,
+    unique: true,
+    where: sql`username IS NOT NULL`,
+    name: "users_username_lower_unique"
+  )
+
+  @@index([roleId])
+  @@map("users")
+}
+
+// =============================================
+// 5. ROLE PERMISSIONS
+// Many-to-many: Roles <-> Permissions
+// =============================================
+
+model RolePermission {
+  roleId       Uuid @map("role_id")
+  permissionId Uuid @map("permission_id")
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  // Composite primary key prevents duplicate assignments
+  @@id([roleId, permissionId])
+
+  @@index([permissionId])
+  @@map("role_permissions")
+}
+
+// =============================================
+// 6. USER PERMISSION OVERRIDES
+// Individual permission grants or revocations
+// =============================================
+
+model UserPermissionOverride {
+  id           Uuid                     @id @onCreate(uuid(7))
+  userId       Uuid                     @map("user_id")
+  permissionId Uuid                     @map("permission_id")
+  effect       PermissionOverrideEffect
+
+  createdAt DateTime           @default(now()) @onCreate(now()) @map("created_at")
+  updatedAt temporal.UpdatedAt @map("updated_at")
+
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  // One override per user-permission combination
+  @@unique([userId, permissionId])
+
+  @@index([permissionId])
+  @@map("user_permission_overrides")
+}
+
+// =============================================
+// 7. SESSIONS
+// Refresh-token session management
+// =============================================
+
+model Session {
+  id         Uuid      @id @onCreate(uuid(7))
+  userId     Uuid      @map("user_id")
+  tokenHash  String    @unique @map("token_hash")
+  familyId   Uuid      @map("family_id")
+  expiresAt  DateTime  @map("expires_at")
+  revokedAt  DateTime? @map("revoked_at")
+  lastUsedAt DateTime? @map("last_used_at")
+
+  createdAt DateTime @default(now()) @onCreate(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([familyId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+// =============================================
+// 8. PASSWORD RESET TOKENS
+// =============================================
+
+model PasswordResetToken {
+  id        Uuid      @id @onCreate(uuid(7))
+  userId    Uuid      @map("user_id")
+  tokenHash String    @unique @map("token_hash")
+  expiresAt DateTime  @map("expires_at")
+  usedAt    DateTime? @map("used_at")
+
+  createdAt DateTime @default(now()) @onCreate(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("password_reset_tokens")
+}
+
+// =============================================
+// 9. AUDIT LOGS
+// Security events and important business changes
+// =============================================
+
+model AuditLog {
+  id         Uuid                  @id @onCreate(uuid(7))
+  userId     Uuid?                 @map("user_id")
+  action     String
+  entityType String?               @map("entity_type")
+  entityId   Uuid?                 @map("entity_id")
+  metadata   Json(storage: jsonb)?
+  ipAddress  String?               @map("ip_address")
+  userAgent  String?               @map("user_agent")
+
+  createdAt DateTime @default(now()) @onCreate(now()) @map("created_at")
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([action])
+  @@index([entityType, entityId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}

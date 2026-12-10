@@ -118,4 +118,5 @@ export interface ApiResponse<T> {
     totalPages?: number;
   };
   errors?: Record<string, string[]>;
+  code?: string;
 }

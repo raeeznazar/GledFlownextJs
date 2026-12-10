@@ -6,17 +6,26 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "postinstall": "prisma skills sync || exit 0",
+    "contract:emit": "prisma contract emit"
   },
   "dependencies": {
     "@fontsource/inter": "^5.3.0",
     "@hookform/resolvers": "^7.0.3",
+    "@prisma/orm-postgres": "^8.0.0-rc.25",
     "@tanstack/react-query": "^5.106.1",
+    "argon2": "^0.45.2",
     "axios": "^1.21.0",
     "clsx": "^2.1.1",
+    "dotenv": "^18.0.10",
+    "jose": "^6.2.19",
     "lucide-react": "^1.70.0",
     "next": "16.4.5",
     "next-themes": "^0.4.6",
+    "pg": "^8.23.1",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-hook-form": "^7.91.0",
@@ -25,13 +34,17 @@
     "zustand": "^5.0.16"
   },
   "devDependencies": {
+    "@prisma/cli-engine": "^0.10.4",
     "@tailwindcss/turbopack": "^4",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "16.4.5",
+    "prisma": "^8.0.0-rc.36",
     "tailwindcss": "^4",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vite-tsconfig-paths": "^5.1.4",
+    "vitest": "^3.2.4"
   }
 }
