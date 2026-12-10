@@ -107,3 +107,11 @@ export const USER_ADMIN_WINDOW_MS = envNumber("USER_ADMIN_WINDOW_MS", 15 * 60 * 
 export const USER_LIST_DEFAULT_LIMIT = envNumber("USER_LIST_DEFAULT_LIMIT", 20);
 export const USER_LIST_MAX_LIMIT = envNumber("USER_LIST_MAX_LIMIT", 100);
 export const MAX_PERMISSIONS_PER_REQUEST = 100;
+
+export const INTERNAL_SERVER_ERROR_CODE = "INTERNAL_SERVER_ERROR";
+export const INTERNAL_SERVER_ERROR_MESSAGE = "Something went wrong.";
+
+export const ROLE_NOT_FOUND_MESSAGE = "Role not found.";
+
+export const CATALOG_READ_MAX_REQUESTS = envNumber("CATALOG_READ_MAX_REQUESTS", 120);
+export const CATALOG_READ_WINDOW_MS = envNumber("CATALOG_READ_WINDOW_MS", 60 * 1000); // 1 minute
