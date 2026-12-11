@@ -121,8 +121,8 @@ SUITE('Dashboard summary (DSH-01)', () => {
     await makeUser('noViewAll', await roleWith('noViewAll', ['dashboard:view', 'analytics:view', 'transaction:view_own']));
     await makeUser('dashOnly', await roleWith('dashOnly', ['dashboard:view']));
     await makeUser('writer', await roleWith('writer', [...all, 'transaction:create', 'transaction:cancel']));
-    cash = (await orm.PaymentMethod.create({ name: `Cash ${tag}` })).id;
-    upi = (await orm.PaymentMethod.create({ name: `UPI ${tag}` })).id;
+    cash = (await orm.PaymentMethod.create({ name: `Cash ${tag}`, code: `cash_${tag}` })).id;
+    upi = (await orm.PaymentMethod.create({ name: `UPI ${tag}`, code: `upi_${tag}` })).id;
     categoryId = (await orm.Category.create({ name: `DshCat ${tag}`, kind: 'income', sortOrder: 1 })).id;
     cancelled.cancelledById = ids['admin'];
 

@@ -73,6 +73,21 @@ enum TransactionStatus {
   draft              = "draft"
 }
 
+// Day closing (spec section 10 DAY-01..03, Phase 2): a closed day is immutable.
+enum DayClosingStatus {
+  @@type("pg/text@1")
+
+  closed = "closed"
+}
+
+// Expo push platforms (NTF-04, Phase 2).
+enum DevicePlatform {
+  @@type("pg/text@1")
+
+  ios     = "ios"
+  android = "android"
+}
+
 // =============================================
 // 1. BUSINESS SETTINGS
 // One settings record per deployment
@@ -85,6 +100,7 @@ model BusinessSettings {
   currency       String(storage: varchar, length: 3) @default("INR")
   timezone       String  @default("Asia/Kolkata")
   setupCompleted Boolean @default(false) @map("setup_completed")
+  logoUrl        String? @map("logo_url")
 
   // Allows only one settings record in this database
   singleton Boolean @default(true) @unique
@@ -181,6 +197,9 @@ model User {
   transactionsUpdated   Transaction[]    @relation("TransactionUpdatedBy")
   transactionsCancelled Transaction[]    @relation("TransactionCancelledBy")
   idempotencyKeys       IdempotencyKey[]
+  dayClosings           DayClosing[]
+  notifications         Notification[]
+  devices               UserDevice[]
 
   // At least one login identifier is required
   @@check(
@@ -450,6 +469,9 @@ model Customer {
 model PaymentMethod {
   id        Uuid         @id @onCreate(uuid(7))
   name      String(storage: varchar, length: 60)
+  // Stable identifier (lowercase letters, digits, underscores); never changes after creation.
+  code        String(storage: varchar, length: 50) @unique
+  description String(storage: varchar, length: 255)?
   sortOrder Int          @default(0) @map("sort_order")
   status    EntityStatus @default(active)
 
@@ -457,6 +479,7 @@ model PaymentMethod {
   updatedAt temporal.UpdatedAt @map("updated_at")
 
   transactions Transaction[]
+  dayClosingTotals DayClosingPaymentMethodTotal[]
 
   @@index(expression: sql`lower(name)`, unique: true, name: "payment_methods_name_lower_unique")
   @@map("payment_methods")
@@ -527,6 +550,8 @@ model Transaction {
   @@index([originalTransactionId])
   @@index([updatedById])
   @@index([cancelledById])
+  // Global search (SRC-01): exact amount match on `total`.
+  @@index([total], map: "idx_transactions_total")
 
   @@check(expression: sql`total >= 0`, name: "transactions_total_non_negative")
   @@check(expression: sql`quantity > 0`, name: "transactions_quantity_positive")
@@ -593,4 +618,120 @@ model IdempotencyKey {
   @@unique([userId, key])
   @@index([expiresAt])
   @@map("idempotency_keys")
+}
+
+// =============================================
+// 18. DAY CLOSINGS
+// One immutable reconciliation snapshot per business-local date. Not a financial source of
+// truth: expected amounts are derived from transactions (same formula as DSH-01 / ANL-03) and
+// frozen here. One database per business: no business_id by design.
+// =============================================
+
+model DayClosing {
+  id               Uuid             @id @onCreate(uuid(7))
+  closingDate      Date             @unique @map("closing_date")
+  businessTimezone String(storage: varchar, length: 64) @map("business_timezone")
+  status           DayClosingStatus @default(closed)
+
+  // Snapshot of the cash reconciliation. variance = actual_cash - expected_cash.
+  // Kept only here (not repeated on the Cash child row) so there is one value of each.
+  expectedCash     Decimal(precision: 14, scale: 2) @map("expected_cash")
+  actualCash       Decimal(precision: 14, scale: 2) @map("actual_cash")
+  cashVariance     Decimal(precision: 14, scale: 2) @map("cash_variance")
+  varianceReason   String(storage: text)?           @map("variance_reason")
+
+  closedById Uuid     @map("closed_by")
+  closedAt   DateTime @map("closed_at")
+
+  createdAt DateTime           @default(now()) @onCreate(now()) @map("created_at")
+  updatedAt temporal.UpdatedAt @map("updated_at")
+
+  closedBy     User                           @relation(fields: [closedById], references: [id], onDelete: Restrict)
+  methodTotals DayClosingPaymentMethodTotal[]
+
+  @@index([closedAt])
+  @@index([closedById])
+  @@check(expression: sql`actual_cash >= 0`, name: "day_closings_actual_cash_non_negative")
+  @@check(expression: sql`cash_variance = actual_cash - expected_cash`, name: "day_closings_variance_consistent")
+  @@check(
+    expression: sql`cash_variance = 0 OR (variance_reason IS NOT NULL AND length(btrim(variance_reason)) > 0)`,
+    name: "day_closings_variance_needs_reason"
+  )
+  @@map("day_closings")
+}
+
+// =============================================
+// 19. DAY CLOSING PAYMENT METHOD TOTALS
+// Expected collection per payment method at closing time (name snapshotted).
+// expected_amount may be negative: a method can refund more than it collected that day.
+// =============================================
+
+model DayClosingPaymentMethodTotal {
+  id                Uuid @id @onCreate(uuid(7))
+  dayClosingId      Uuid @map("day_closing_id")
+  paymentMethodId   Uuid @map("payment_method_id")
+  paymentMethodName String(storage: varchar, length: 60) @map("payment_method_name")
+  expectedAmount    Decimal(precision: 14, scale: 2) @map("expected_amount")
+
+  createdAt DateTime @default(now()) @onCreate(now()) @map("created_at")
+
+  dayClosing    DayClosing    @relation(fields: [dayClosingId], references: [id], onDelete: Restrict)
+  paymentMethod PaymentMethod @relation(fields: [paymentMethodId], references: [id], onDelete: Restrict)
+
+  @@index([dayClosingId, paymentMethodId], unique: true, name: "dcpmt_closing_method_unique")
+  @@index([dayClosingId], name: "dcpmt_closing_idx")
+  @@index([paymentMethodId], name: "dcpmt_method_idx")
+  @@map("day_closing_payment_method_totals")
+}
+
+// =============================================
+// 20. NOTIFICATIONS (Phase 2, NTF-01..03; spec decision D-36 is open)
+// In-app inbox only: which events create rows, and who receives them, is not defined yet.
+// One database per business: no business_id by design. Owner-scoped via user_id.
+// =============================================
+
+model Notification {
+  id      Uuid    @id @onCreate(uuid(7))
+  userId  Uuid    @map("user_id")
+  type    String(storage: varchar, length: 64)
+  title   String(storage: varchar, length: 160)
+  message String(storage: text)
+  data    Json(storage: jsonb)?
+  readAt  DateTime? @map("read_at")
+
+  createdAt DateTime           @default(now()) @onCreate(now()) @map("created_at")
+  updatedAt temporal.UpdatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // Inbox listing, newest first (id is the stable tiebreaker); also serves the ownership
+  // lookup by (user_id, id) and the per-user total count.
+  @@index([userId, createdAt, id], name: "notifications_user_created_idx")
+  // Unread filter and unread badge count: only unread rows are indexed.
+  @@index([userId, createdAt], where: sql`read_at IS NULL`, name: "notifications_user_unread_idx")
+  @@map("notifications")
+}
+
+// =============================================
+// 21. USER DEVICES (Phase 2, NTF-04..05)
+// Expo push registrations. The token is unique across the database: a physical device
+// belongs to exactly one account at a time. Delivery is not implemented yet.
+// =============================================
+
+model UserDevice {
+  id         Uuid           @id @onCreate(uuid(7))
+  userId     Uuid           @map("user_id")
+  pushToken  String(storage: varchar, length: 255) @unique @map("push_token")
+  platform   DevicePlatform
+  deviceName String(storage: varchar, length: 120)? @map("device_name")
+  isActive   Boolean        @default(true) @map("is_active")
+  lastUsedAt DateTime?      @map("last_used_at")
+
+  createdAt DateTime           @default(now()) @onCreate(now()) @map("created_at")
+  updatedAt temporal.UpdatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isActive], name: "user_devices_user_active_idx")
+  @@map("user_devices")
 }

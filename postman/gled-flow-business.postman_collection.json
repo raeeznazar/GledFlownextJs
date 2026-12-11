@@ -1,0 +1,308 @@
+{
+  "info": {
+    "name": "Gled Flow - Business Profile (BIZ-01..03)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Section 12. Set baseUrl, accessToken (settings:manage) and noPermissionToken. BIZ-04/BIZ-05 (P2) are not implemented."
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000"
+    },
+    {
+      "key": "accessToken",
+      "value": ""
+    },
+    {
+      "key": "noPermissionToken",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "BIZ-01 Get business profile",
+      "description": "Permission: settings:manage. Auth: Bearer access token.\n\n200 example: {success:true,data:{id,name:'Gled Prints',businessType:'printing',currency:'INR',timezone:'Asia/Kolkata',setupCompleted:true,logoUrl:null,createdAt,updatedAt},meta:{requestId}}",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "pm.test('no extra ids', () => pm.expect(pm.response.json().data).to.have.keys(['id','name','businessType','currency','timezone','setupCompleted','logoUrl','createdAt','updatedAt']));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/business"
+      }
+    },
+    {
+      "name": "BIZ-01 403 without settings:manage",
+      "description": "403 PERMISSION_DENIED",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('403', () => pm.response.to.have.status(403));",
+              "pm.test('code PERMISSION_DENIED', () => pm.expect(pm.response.json().error.code).to.eql('PERMISSION_DENIED'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{noPermissionToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/business"
+      }
+    },
+    {
+      "name": "BIZ-01 401 no token",
+      "description": "401 (AUTH_TOKEN_INVALID / AUTH_TOKEN_EXPIRED)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('401', () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/business"
+      }
+    },
+    {
+      "name": "BIZ-02 Update profile",
+      "description": "Permission: settings:manage. Auth: Bearer access token.\n\nAll fields optional, at least one required, unknown keys rejected. 200 returns {id,name,businessType,currency,timezone,setupCompleted,updatedAt}. Audit: business.updated.",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/business",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Gled Prints\",\n  \"businessType\": \"printing\",\n  \"currency\": \"INR\",\n  \"timezone\": \"Asia/Kolkata\"\n}"
+        }
+      }
+    },
+    {
+      "name": "BIZ-02 422 invalid currency",
+      "description": "422 VALIDATION_FAILED with details[].field = currency",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('422', () => pm.response.to.have.status(422));",
+              "pm.test('code VALIDATION_FAILED', () => pm.expect(pm.response.json().error.code).to.eql('VALIDATION_FAILED'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/business",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"currency\": \"ZZZ\"\n}"
+        }
+      }
+    },
+    {
+      "name": "BIZ-02 422 invalid timezone",
+      "description": "422 VALIDATION_FAILED, details[].field = timezone",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('422', () => pm.response.to.have.status(422));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/business",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"timezone\": \"Mars/Base\"\n}"
+        }
+      }
+    },
+    {
+      "name": "BIZ-02 422 empty body",
+      "description": "422 VALIDATION_FAILED",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('422', () => pm.response.to.have.status(422));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/business",
+        "body": {
+          "mode": "raw",
+          "raw": "{}"
+        }
+      }
+    },
+    {
+      "name": "BIZ-03 One-time setup",
+      "description": "Permission: settings:manage. Auth: Bearer access token.\n\nControlled first configuration only (deployments are seeded; normal use never calls this). 200 {setupCompleted:true,business:{...}}; repeat -> 409 BUSINESS_ALREADY_SETUP. Creates no categories/items/payment methods.",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/business/setup",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Gled Prints\",\n  \"businessType\": \"printing\",\n  \"currency\": \"INR\",\n  \"timezone\": \"Asia/Kolkata\"\n}"
+        }
+      }
+    },
+    {
+      "name": "BIZ-03 409 already set up",
+      "description": "409 BUSINESS_ALREADY_SETUP (run after the request above)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('409', () => pm.response.to.have.status(409));",
+              "pm.test('code BUSINESS_ALREADY_SETUP', () => pm.expect(pm.response.json().error.code).to.eql('BUSINESS_ALREADY_SETUP'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/business/setup",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Gled Prints\",\n  \"businessType\": \"printing\",\n  \"currency\": \"INR\",\n  \"timezone\": \"Asia/Kolkata\"\n}"
+        }
+      }
+    }
+  ]
+}

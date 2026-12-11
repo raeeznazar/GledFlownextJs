@@ -3,6 +3,7 @@ import { db } from '@/prisma/db';
 import type { IAuditContext } from '../common/audit.service';
 import { EntityStatus } from '../common/constants';
 import { ApiError } from '../common/errors';
+import { invalidatingSummaries } from '../dashboard/summary-cache';
 
 import { recordCategoryAudit } from './audit';
 import { AuditEntityType, CategoryAuditAction, CategoryErrorCode } from './constants';
@@ -78,7 +79,7 @@ export async function createSubcategory(
 }
 
 /** SUB-02 — Rename / reorder. The parent category can never change. */
-export async function updateSubcategory(
+async function updateSubcategoryCommitted(
   audit: IAuditContext,
   subcategoryId: string,
   input: TSubcategoryUpdate,
@@ -221,3 +222,5 @@ export async function reactivateSubcategory(
     }),
   );
 }
+
+export const updateSubcategory = invalidatingSummaries(updateSubcategoryCommitted);

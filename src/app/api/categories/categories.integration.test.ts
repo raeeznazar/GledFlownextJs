@@ -107,7 +107,7 @@ SUITE('Categories and subcategories API (CAT-01..06, SUB-01..04, lookups)', () =
   beforeAll(async () => {
     [admin, adminId] = await makeUser('Admin');
     [staff] = await makeUser('Staff');
-    const method = await db.orm.public.PaymentMethod.create({ name: n('PM') });
+    const method = await db.orm.public.PaymentMethod.create({ name: n('PM'), code: `pm_${tag.replace(/[^a-z0-9]/gi, '').toLowerCase()}` });
     paymentMethodId = method.id;
   });
 

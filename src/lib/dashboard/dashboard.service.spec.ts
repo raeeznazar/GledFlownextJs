@@ -4,8 +4,13 @@ const h = vi.hoisted(() => ({ aggregateWindows: vi.fn() }));
 
 vi.mock('@/prisma/db', () => ({ db: {} }));
 vi.mock('./repository', () => ({ aggregateWindows: h.aggregateWindows }));
+vi.mock('../analytics/collection', async importOriginal => ({
+  ...(await importOriginal<typeof import('../analytics/collection')>()),
+  getCollection: vi.fn(async () => ({ total: (await import('../transactions/money')).ZERO, byPaymentMethod: [] })),
+}));
 
 import { invalidateDashboardSummaries } from './summary-cache';
+import { mergeCollection } from '../analytics/collection';
 import { buildFinancials, canSeeFinancials, getDashboardSummary } from './dashboard.service';
 import type { IMethodRow } from './repository';
 
@@ -34,6 +39,14 @@ describe('canSeeFinancials', () => {
   });
 });
 
+const collection = mergeCollection(
+  [
+    { key: 'p1', label: 'Cash', value: '100.00', count: 1, previous: '0' },
+    { key: 'p2', label: 'UPI', value: '200.00', count: 1, previous: '0' },
+  ],
+  [{ key: 'p1', label: 'Cash', value: '10.00', count: 1, previous: '0' }],
+);
+
 describe('buildFinancials', () => {
   const rows = [
     row({
@@ -52,7 +65,7 @@ describe('buildFinancials', () => {
   ];
 
   it('derives net, profit and collection exactly, sorted by amount', () => {
-    const f = buildFinancials(rows, true);
+    const f = buildFinancials(rows, true, collection);
     expect(f.sales.value).toBe('300.00');
     expect(f.refunds.value).toBe('10.00');
     expect(f.netRevenue.value).toBe('290.00');
@@ -67,7 +80,7 @@ describe('buildFinancials', () => {
   });
 
   it('leaves comparison fields null when there is no previous window', () => {
-    const f = buildFinancials(rows, false);
+    const f = buildFinancials(rows, false, collection);
     expect(f.sales).toMatchObject({ previous: null, changePct: null, direction: null });
   });
 });

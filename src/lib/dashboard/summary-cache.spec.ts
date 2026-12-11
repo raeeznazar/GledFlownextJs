@@ -4,6 +4,7 @@ import { SUMMARY_CACHE_MAX_ENTRIES, SUMMARY_CACHE_TTL_MS } from './constants';
 import {
   cachedSummary,
   invalidateDashboardSummaries,
+  invalidatingSummaries,
   summaryCacheKey,
   summaryCacheSize,
 } from './summary-cache';
@@ -91,5 +92,24 @@ describe('cachedSummary', () => {
     expect(summaryCacheSize()).toBe(0);
     const fresh = vi.fn().mockResolvedValue(2);
     await expect(cachedSummary('k', fresh)).resolves.toBe(2);
+  });
+});
+
+describe('invalidatingSummaries', () => {
+  it('drops cached entries after the wrapped write succeeds', async () => {
+    await cachedSummary('k', async () => 1);
+    expect(summaryCacheSize()).toBe(1);
+    const write = invalidatingSummaries(async (value: number) => value * 2);
+    await expect(write(21)).resolves.toBe(42);
+    expect(summaryCacheSize()).toBe(0);
+  });
+
+  it('keeps the cache when the write fails', async () => {
+    await cachedSummary('k', async () => 1);
+    const write = invalidatingSummaries(async () => {
+      throw new Error('rolled back');
+    });
+    await expect(write()).rejects.toThrow('rolled back');
+    expect(summaryCacheSize()).toBe(1);
   });
 });

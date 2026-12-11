@@ -1,31 +1,33 @@
-import { api } from "@/services/api/axios";
-import { endpoints } from "@/services/api/endpoints";
-import type { ApiResponse } from "@/types";
+import { api } from '@/services/api/axios';
+import type { AnalyticsSummary, ApiEnvelope, TopCustomerRow, TrendsData } from '@/types/analytics';
 
-export interface AnalyticsOverview {
-  totalIncome: number;
-  totalExpense: number;
-  netProfit: number;
-  margin: number;
-  byCategory: { name: string; type: string; color: string; total: number; count: number }[];
-  monthlyTrend: { label: string; income: number; expense: number }[];
-}
+// Analytics screens reuse the published analytics endpoints (paths carry the /api/v1 prefix).
 
-export interface AnalyticsSales {
-  totalSales: number;
-  totalOrders: number;
-  avgOrderValue: number;
-  conversionRate: number;
-  topCustomers: { name: string; totalSpent: number; totalOrders: number }[];
-  weeklySales: { label: string; value: number }[];
-}
+export const analyticsEndpoints = {
+  summary:
+    '/v1/analytics/summary?datePreset=this_month&compare=previous_period&metrics=grossRevenue,expenses,profit,margin,incomeCount',
+  monthlyTrend:
+    '/v1/analytics/trends?metrics=grossRevenue,expenses&granularity=month&datePreset=this_year',
+  weeklySales: '/v1/analytics/trends?metrics=grossRevenue&granularity=week&datePreset=this_month',
+  topCustomers: '/v1/customers?sortBy=totalPurchases&sortOrder=desc&limit=6',
+} as const;
 
-export async function fetchAnalyticsOverview() {
-  const { data } = await api.get<ApiResponse<AnalyticsOverview>>(endpoints.analyticsOverview);
+export async function fetchAnalyticsSummary(): Promise<AnalyticsSummary> {
+  const { data } = await api.get<ApiEnvelope<AnalyticsSummary>>(analyticsEndpoints.summary);
   return data.data;
 }
 
-export async function fetchAnalyticsSales() {
-  const { data } = await api.get<ApiResponse<AnalyticsSales>>(endpoints.analyticsSales);
+export async function fetchMonthlyTrend(): Promise<TrendsData> {
+  const { data } = await api.get<ApiEnvelope<TrendsData>>(analyticsEndpoints.monthlyTrend);
+  return data.data;
+}
+
+export async function fetchWeeklySales(): Promise<TrendsData> {
+  const { data } = await api.get<ApiEnvelope<TrendsData>>(analyticsEndpoints.weeklySales);
+  return data.data;
+}
+
+export async function fetchTopCustomers(): Promise<TopCustomerRow[]> {
+  const { data } = await api.get<ApiEnvelope<TopCustomerRow[]>>(analyticsEndpoints.topCustomers);
   return data.data;
 }

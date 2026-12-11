@@ -7,6 +7,7 @@ import { GET as getPermissions } from "@/app/api/permissions/route";
 import { GET as getRoles } from "@/app/api/roles/route";
 import { GET as getRole } from "@/app/api/roles/[roleId]/route";
 import { requirePermission } from "@/lib/auth/require-permission";
+import { PERMISSION_DEFINITIONS } from "@/lib/permissions/catalog-definitions";
 
 // Integration: real database (read-only), auth guard mocked. Run `npm run seed` first,
 // then `npm run test:integration`.
@@ -38,7 +39,7 @@ describe("authorization", () => {
 });
 
 describe("PRM-01", () => {
-  it("returns the 21-permission grouped catalog", async () => {
+  it("returns the grouped permission catalog", async () => {
     allow();
     const res = await getPermissions(req());
     const body = await res.json();
@@ -47,8 +48,8 @@ describe("PRM-01", () => {
     const keys = body.data.modules.flatMap((m: { permissions: { key: string }[] }) =>
       m.permissions.map((p) => p.key)
     );
-    expect(keys).toHaveLength(21);
-    expect(new Set(keys).size).toBe(21);
+    expect(keys).toHaveLength(PERMISSION_DEFINITIONS.length);
+    expect(new Set(keys).size).toBe(PERMISSION_DEFINITIONS.length);
   });
 });
 
@@ -58,7 +59,7 @@ describe("ROL-01 / ROL-02", () => {
     const body = await (await getRoles(req())).json();
     const roles = Object.fromEntries(body.data.map((r: { name: string }) => [r.name, r]));
     expect(Object.keys(roles).sort()).toEqual(["Admin", "CEO", "Staff"]);
-    expect(roles.Admin.permissions).toHaveLength(21);
+    expect(roles.Admin.permissions).toHaveLength(PERMISSION_DEFINITIONS.length);
     expect(roles.Staff.permissions).toHaveLength(6);
     expect(roles.CEO.permissions).toEqual(["analytics:view", "report:export", "report:view"]);
     expect(roles.CEO.experience).toBe("intelligence");

@@ -45,9 +45,9 @@ export const summaryCacheKey = (parts: ICacheKeyParts): string =>
     parts.timeZone,
   ].join('|');
 
-function store(key: string, value: unknown): void {
+function store(key: string, value: unknown, ttlMs: number): void {
   entries.delete(key);
-  entries.set(key, { value, expiresAt: Date.now() + SUMMARY_CACHE_TTL_MS });
+  entries.set(key, { value, expiresAt: Date.now() + ttlMs });
   while (entries.size > SUMMARY_CACHE_MAX_ENTRIES) {
     const oldest = entries.keys().next();
     if (oldest.done) {
@@ -57,7 +57,11 @@ function store(key: string, value: unknown): void {
   }
 }
 
-export function cachedSummary<TValue>(key: string, compute: () => Promise<TValue>): Promise<TValue> {
+export function cachedSummary<TValue>(
+  key: string,
+  compute: () => Promise<TValue>,
+  ttlMs: number = SUMMARY_CACHE_TTL_MS,
+): Promise<TValue> {
   const hit = entries.get(key);
   if (hit && hit.expiresAt > Date.now()) {
     // Refresh recency.
@@ -76,7 +80,7 @@ export function cachedSummary<TValue>(key: string, compute: () => Promise<TValue
   const run: Promise<TValue> = new Promise<TValue>(resolve => resolve(compute()))
     .then(value => {
       if (startedAt === generation) {
-        store(key, value);
+        store(key, value, ttlMs);
       }
       return value;
     })
@@ -90,12 +94,29 @@ export function cachedSummary<TValue>(key: string, compute: () => Promise<TValue
   return run;
 }
 
-/** Call after any committed transaction write: create, edit, cancel, refund. */
+/**
+ * Call after any committed transaction write: create, edit, cancel, refund. This is the single
+ * "data version" bump: it also drops every analytics entry (they share this store).
+ */
 export function invalidateDashboardSummaries(): void {
   generation += 1;
   entries.clear();
   inFlight.clear();
 }
+
+/**
+ * Wraps a committed write so that, once it succeeds, cached summaries and analytics are dropped.
+ * Use it for edits that change what cached responses display (names, currency, timezone).
+ */
+export const invalidatingSummaries =
+  <TArgs extends unknown[], TResult>(
+    write: (...args: TArgs) => Promise<TResult>,
+  ): ((...args: TArgs) => Promise<TResult>) =>
+  async (...args: TArgs): Promise<TResult> => {
+    const result = await write(...args);
+    invalidateDashboardSummaries();
+    return result;
+  };
 
 /** Test hook: current number of cached entries. */
 export const summaryCacheSize = (): number => entries.size;

@@ -3,6 +3,7 @@ import { db } from '@/prisma/db';
 import type { IAuditContext } from '../common/audit.service';
 import { EntityStatus } from '../common/constants';
 import { ApiError } from '../common/errors';
+import { invalidatingSummaries } from '../dashboard/summary-cache';
 
 import { recordCategoryAudit } from './audit';
 import {
@@ -155,7 +156,7 @@ export async function getCategoryDetail(categoryId: string): Promise<ICategoryDe
 }
 
 /** CAT-04 — Rename / reorder / change kind (only while unreferenced). */
-export async function updateCategory(
+async function updateCategoryCommitted(
   audit: IAuditContext,
   categoryId: string,
   input: TCategoryUpdate,
@@ -302,3 +303,5 @@ export async function reactivateCategory(
     }),
   );
 }
+
+export const updateCategory = invalidatingSummaries(updateCategoryCommitted);
