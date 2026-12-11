@@ -1,0 +1,305 @@
+[
+  {
+    "id": "column.public.business_settings.logo_url",
+    "label": "Add column \"logo_url\" to \"business_settings\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "logo_url",
+        "table": "business_settings"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"logo_url\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "business_settings",
+          "logo_url"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"logo_url\" on \"business_settings\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"logo_url\"",
+        "sql": "ALTER TABLE \"public\".\"business_settings\" ADD COLUMN \"logo_url\" text"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"logo_url\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "business_settings",
+          "logo_url"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"logo_url\" on \"business_settings\""
+        }
+      },
+      {
+        "description": "verify column \"logo_url\" has type \"text\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "business_settings",
+          "logo_url",
+          "text"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.payment_methods.description",
+    "label": "Add column \"description\" to \"payment_methods\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "description",
+        "table": "payment_methods"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"description\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "payment_methods",
+          "description"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"description\" on \"payment_methods\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"description\"",
+        "sql": "ALTER TABLE \"public\".\"payment_methods\" ADD COLUMN \"description\" character varying(255)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"description\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "payment_methods",
+          "description"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"description\" on \"payment_methods\""
+        }
+      },
+      {
+        "description": "verify column \"description\" has type \"character varying(255)\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "payment_methods",
+          "description",
+          "character varying(255)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "column.public.payment_methods.code",
+    "label": "Add column \"code\" to \"payment_methods\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "code",
+        "table": "payment_methods"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"code\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "payment_methods",
+          "code"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"code\" on \"payment_methods\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"code\"",
+        "sql": "ALTER TABLE \"public\".\"payment_methods\" ADD COLUMN \"code\" character varying(50)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"code\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "payment_methods",
+          "code"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"code\" on \"payment_methods\""
+        }
+      },
+      {
+        "description": "verify column \"code\" has type \"character varying(50)\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "payment_methods",
+          "code",
+          "character varying(50)"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "data.backfill-payment_methods-code",
+    "label": "Backfill payment_methods.code from name before NOT NULL",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "derive code from name for rows without one",
+        "sql": "\nUPDATE \"public\".\"payment_methods\" AS pm\nSET \"code\" = s.base || CASE WHEN s.rn = 1 THEN '' ELSE '__' || s.rn::text END\nFROM (\n  SELECT id, base, row_number() OVER (PARTITION BY base ORDER BY created_at, id) AS rn\n  FROM (\n    SELECT id, created_at,\n           left(COALESCE(NULLIF(btrim(regexp_replace(lower(name), '[^a-z0-9]+', '_', 'g'), '_'), ''), 'method'), 40) AS base\n    FROM \"public\".\"payment_methods\"\n    WHERE \"code\" IS NULL\n  ) b\n) s\nWHERE pm.id = s.id\n"
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "alterNullability.setNotNull.payment_methods.code",
+    "label": "Set NOT NULL on \"payment_methods\".\"code\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "code",
+        "table": "payment_methods"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"code\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "payment_methods",
+          "code"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"code\" on \"payment_methods\""
+        }
+      },
+      {
+        "description": "ensure no NULL values in \"code\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"public\".\"payment_methods\" WHERE \"code\" IS NULL) AS \"result\"",
+        "params": [],
+        "meta": {
+          "requiredColumn": {
+            "table": "payment_methods",
+            "column": "code",
+            "reason": "nullValues"
+          }
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set NOT NULL on \"code\"",
+        "sql": "ALTER TABLE \"public\".\"payment_methods\" ALTER COLUMN \"code\" SET NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"code\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "payment_methods",
+          "code",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "unique.payment_methods.payment_methods_code_key",
+    "label": "Add unique constraint on \"payment_methods\" (code)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "payment_methods_code_key",
+        "table": "payment_methods"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"payment_methods_code_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "payment_methods_code_key",
+          "public",
+          "\"public\".\"payment_methods\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"payment_methods_code_key\" on \"payment_methods\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"payment_methods_code_key\"",
+        "sql": "ALTER TABLE \"public\".\"payment_methods\" ADD CONSTRAINT \"payment_methods_code_key\" UNIQUE (\"code\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"payment_methods_code_key\" exists on (code)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "payment_methods_code_key",
+          "public",
+          "\"public\".\"payment_methods\"",
+          "u",
+          "[\"code\"]"
+        ]
+      }
+    ]
+  }
+]

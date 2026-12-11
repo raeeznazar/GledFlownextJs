@@ -9,6 +9,7 @@ import type { IActor } from '../common/http';
 import { paginate, type IPageMeta } from '../common/pagination';
 import { DetailCode } from '../common/validation';
 import { invalidateDashboardSummaries } from '../dashboard/summary-cache';
+import { assertBusinessDayOpen } from '../day-closings/guard';
 
 import { recordTransactionAudit } from './audit';
 import {
@@ -244,6 +245,7 @@ async function createIncome(
   const now = currentTime();
   const occurredAt = input.occurredAt ?? now;
   assertNotInFuture(occurredAt, now);
+  await assertBusinessDayOpen(tx, occurredAt, actor.timeZone);
 
   const discount = input.discountAmount ?? '0.00';
   const { subtotal } = calculateIncome(input.quantity, input.unitPrice, '0.00');
@@ -308,6 +310,7 @@ async function createExpense(
   const now = currentTime();
   const occurredAt = input.occurredAt ?? now;
   assertNotInFuture(occurredAt, now);
+  await assertBusinessDayOpen(tx, occurredAt, actor.timeZone);
 
   const amount = toDecimal(input.amount);
   if (amount.gt(maxTotal())) {
@@ -401,6 +404,7 @@ async function createRefundCommitted(
       const now = currentTime();
       const requested = input.occurredAt ?? (now > original.occurredAt ? now : original.occurredAt);
       assertNotInFuture(requested, now);
+      await assertBusinessDayOpen(tx, requested, actor.timeZone);
       if (requested < original.occurredAt) {
         throw outOfRange(
           'occurredAt',
@@ -564,6 +568,10 @@ async function editTransactionCommitted(
     const changes = diffFields(before, after);
     if (Object.keys(changes).length === 0) {
       return buildDetail(tx, id, actor);
+    }
+    await assertBusinessDayOpen(tx, row.occurredAt, actor.timeZone);
+    if (patch['occurredAt'] instanceof Date) {
+      await assertBusinessDayOpen(tx, patch['occurredAt'], actor.timeZone);
     }
 
     const updated = await tx.orm.public.Transaction.where({ id, version: row.version })
@@ -857,6 +865,7 @@ async function cancelTransactionCommitted(
     if (row.version !== input.version) {
       throw conflict(row);
     }
+    await assertBusinessDayOpen(tx, row.occurredAt, actor.timeZone);
     if (row.type === TransactionType.Income) {
       const { activeCount } = await sumActiveRefunds(tx, row.id);
       if (activeCount > 0) {

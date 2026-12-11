@@ -20,12 +20,24 @@
       "model": "Customer",
       "namespace": "public"
     },
+    "day_closing_payment_method_totals": {
+      "model": "DayClosingPaymentMethodTotal",
+      "namespace": "public"
+    },
+    "day_closings": {
+      "model": "DayClosing",
+      "namespace": "public"
+    },
     "idempotency_keys": {
       "model": "IdempotencyKey",
       "namespace": "public"
     },
     "items": {
       "model": "Item",
+      "namespace": "public"
+    },
+    "notifications": {
+      "model": "Notification",
       "namespace": "public"
     },
     "password_reset_tokens": {
@@ -64,6 +76,10 @@
       "model": "Transaction",
       "namespace": "public"
     },
+    "user_devices": {
+      "model": "UserDevice",
+      "namespace": "public"
+    },
     "user_permission_overrides": {
       "model": "UserPermissionOverride",
       "namespace": "public"
@@ -87,6 +103,28 @@
               {
                 "name": "expense",
                 "value": "expense"
+              }
+            ]
+          },
+          "DayClosingStatus": {
+            "codecId": "pg/text@1",
+            "members": [
+              {
+                "name": "closed",
+                "value": "closed"
+              }
+            ]
+          },
+          "DevicePlatform": {
+            "codecId": "pg/text@1",
+            "members": [
+              {
+                "name": "ios",
+                "value": "ios"
+              },
+              {
+                "name": "android",
+                "value": "android"
               }
             ]
           },
@@ -431,6 +469,13 @@
                   "kind": "scalar"
                 }
               },
+              "logoUrl": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
               "name": {
                 "nullable": false,
                 "type": {
@@ -487,6 +532,9 @@
                 },
                 "id": {
                   "column": "id"
+                },
+                "logoUrl": {
+                  "column": "logo_url"
                 },
                 "name": {
                   "column": "name"
@@ -827,6 +875,313 @@
               "table": "customers"
             }
           },
+          "DayClosing": {
+            "fields": {
+              "actualCash": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/numeric@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 14,
+                    "scale": 2
+                  }
+                }
+              },
+              "businessTimezone": {
+                "nullable": false,
+                "type": {
+                  "codecId": "sql/varchar@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "length": 64
+                  }
+                }
+              },
+              "cashVariance": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/numeric@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 14,
+                    "scale": 2
+                  }
+                }
+              },
+              "closedAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "closedById": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "closingDate": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/date-string@1",
+                  "kind": "scalar"
+                }
+              },
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "expectedCash": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/numeric@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 14,
+                    "scale": 2
+                  }
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "status": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                },
+                "valueSet": {
+                  "entityKind": "enum",
+                  "entityName": "DayClosingStatus",
+                  "namespaceId": "public",
+                  "plane": "domain"
+                }
+              },
+              "updatedAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "varianceReason": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "closedBy": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "closedById"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "public"
+                }
+              },
+              "methodTotals": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "dayClosingId"
+                  ]
+                },
+                "to": {
+                  "model": "DayClosingPaymentMethodTotal",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "actualCash": {
+                  "column": "actual_cash"
+                },
+                "businessTimezone": {
+                  "column": "business_timezone"
+                },
+                "cashVariance": {
+                  "column": "cash_variance"
+                },
+                "closedAt": {
+                  "column": "closed_at"
+                },
+                "closedById": {
+                  "column": "closed_by"
+                },
+                "closingDate": {
+                  "column": "closing_date"
+                },
+                "createdAt": {
+                  "column": "created_at"
+                },
+                "expectedCash": {
+                  "column": "expected_cash"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "status": {
+                  "column": "status"
+                },
+                "updatedAt": {
+                  "column": "updated_at"
+                },
+                "varianceReason": {
+                  "column": "variance_reason"
+                }
+              },
+              "namespaceId": "public",
+              "table": "day_closings"
+            }
+          },
+          "DayClosingPaymentMethodTotal": {
+            "fields": {
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "dayClosingId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "expectedAmount": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/numeric@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 14,
+                    "scale": 2
+                  }
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "paymentMethodId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "paymentMethodName": {
+                "nullable": false,
+                "type": {
+                  "codecId": "sql/varchar@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "length": 60
+                  }
+                }
+              }
+            },
+            "relations": {
+              "dayClosing": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "dayClosingId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "DayClosing",
+                  "namespace": "public"
+                }
+              },
+              "paymentMethod": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "paymentMethodId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "PaymentMethod",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "createdAt": {
+                  "column": "created_at"
+                },
+                "dayClosingId": {
+                  "column": "day_closing_id"
+                },
+                "expectedAmount": {
+                  "column": "expected_amount"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "paymentMethodId": {
+                  "column": "payment_method_id"
+                },
+                "paymentMethodName": {
+                  "column": "payment_method_name"
+                }
+              },
+              "namespaceId": "public",
+              "table": "day_closing_payment_method_totals"
+            }
+          },
           "IdempotencyKey": {
             "fields": {
               "createdAt": {
@@ -1165,6 +1520,139 @@
               "table": "items"
             }
           },
+          "Notification": {
+            "fields": {
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "data": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/jsonb@1",
+                  "kind": "scalar"
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "message": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                }
+              },
+              "readAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "title": {
+                "nullable": false,
+                "type": {
+                  "codecId": "sql/varchar@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "length": 160
+                  }
+                }
+              },
+              "type": {
+                "nullable": false,
+                "type": {
+                  "codecId": "sql/varchar@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "length": 64
+                  }
+                }
+              },
+              "updatedAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "userId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "user": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "userId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "createdAt": {
+                  "column": "created_at"
+                },
+                "data": {
+                  "column": "data"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "message": {
+                  "column": "message"
+                },
+                "readAt": {
+                  "column": "read_at"
+                },
+                "title": {
+                  "column": "title"
+                },
+                "type": {
+                  "column": "type"
+                },
+                "updatedAt": {
+                  "column": "updated_at"
+                },
+                "userId": {
+                  "column": "user_id"
+                }
+              },
+              "namespaceId": "public",
+              "table": "notifications"
+            }
+          },
           "PasswordResetToken": {
             "fields": {
               "createdAt": {
@@ -1264,6 +1752,16 @@
           },
           "PaymentMethod": {
             "fields": {
+              "code": {
+                "nullable": false,
+                "type": {
+                  "codecId": "sql/varchar@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "length": 50
+                  }
+                }
+              },
               "createdAt": {
                 "nullable": false,
                 "type": {
@@ -1271,6 +1769,16 @@
                   "kind": "scalar",
                   "typeParams": {
                     "precision": 3
+                  }
+                }
+              },
+              "description": {
+                "nullable": true,
+                "type": {
+                  "codecId": "sql/varchar@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "length": 255
                   }
                 }
               },
@@ -1323,6 +1831,21 @@
               }
             },
             "relations": {
+              "dayClosingTotals": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "paymentMethodId"
+                  ]
+                },
+                "to": {
+                  "model": "DayClosingPaymentMethodTotal",
+                  "namespace": "public"
+                }
+              },
               "transactions": {
                 "cardinality": "1:N",
                 "on": {
@@ -1341,8 +1864,14 @@
             },
             "storage": {
               "fields": {
+                "code": {
+                  "column": "code"
+                },
                 "createdAt": {
                   "column": "created_at"
+                },
+                "description": {
+                  "column": "description"
                 },
                 "id": {
                   "column": "id"
@@ -2726,6 +3255,36 @@
                   "namespace": "public"
                 }
               },
+              "dayClosings": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "closedById"
+                  ]
+                },
+                "to": {
+                  "model": "DayClosing",
+                  "namespace": "public"
+                }
+              },
+              "devices": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "userId"
+                  ]
+                },
+                "to": {
+                  "model": "UserDevice",
+                  "namespace": "public"
+                }
+              },
               "idempotencyKeys": {
                 "cardinality": "1:N",
                 "on": {
@@ -2738,6 +3297,21 @@
                 },
                 "to": {
                   "model": "IdempotencyKey",
+                  "namespace": "public"
+                }
+              },
+              "notifications": {
+                "cardinality": "1:N",
+                "on": {
+                  "localFields": [
+                    "id"
+                  ],
+                  "targetFields": [
+                    "userId"
+                  ]
+                },
+                "to": {
+                  "model": "Notification",
                   "namespace": "public"
                 }
               },
@@ -2904,6 +3478,145 @@
               },
               "namespaceId": "public",
               "table": "users"
+            }
+          },
+          "UserDevice": {
+            "fields": {
+              "createdAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "deviceName": {
+                "nullable": true,
+                "type": {
+                  "codecId": "sql/varchar@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "length": 120
+                  }
+                }
+              },
+              "id": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              },
+              "isActive": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/bool@1",
+                  "kind": "scalar"
+                }
+              },
+              "lastUsedAt": {
+                "nullable": true,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "platform": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/text@1",
+                  "kind": "scalar"
+                },
+                "valueSet": {
+                  "entityKind": "enum",
+                  "entityName": "DevicePlatform",
+                  "namespaceId": "public",
+                  "plane": "domain"
+                }
+              },
+              "pushToken": {
+                "nullable": false,
+                "type": {
+                  "codecId": "sql/varchar@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "length": 255
+                  }
+                }
+              },
+              "updatedAt": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "precision": 3
+                  }
+                }
+              },
+              "userId": {
+                "nullable": false,
+                "type": {
+                  "codecId": "pg/uuid@1",
+                  "kind": "scalar"
+                }
+              }
+            },
+            "relations": {
+              "user": {
+                "cardinality": "N:1",
+                "nullable": false,
+                "on": {
+                  "localFields": [
+                    "userId"
+                  ],
+                  "targetFields": [
+                    "id"
+                  ]
+                },
+                "to": {
+                  "model": "User",
+                  "namespace": "public"
+                }
+              }
+            },
+            "storage": {
+              "fields": {
+                "createdAt": {
+                  "column": "created_at"
+                },
+                "deviceName": {
+                  "column": "device_name"
+                },
+                "id": {
+                  "column": "id"
+                },
+                "isActive": {
+                  "column": "is_active"
+                },
+                "lastUsedAt": {
+                  "column": "last_used_at"
+                },
+                "platform": {
+                  "column": "platform"
+                },
+                "pushToken": {
+                  "column": "push_token"
+                },
+                "updatedAt": {
+                  "column": "updated_at"
+                },
+                "userId": {
+                  "column": "user_id"
+                }
+              },
+              "namespaceId": "public",
+              "table": "user_devices"
             }
           },
           "UserPermissionOverride": {
@@ -3248,6 +3961,11 @@
                   "dataType": "pg/uuid",
                   "nullable": false
                 },
+                "logo_url": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                },
                 "name": {
                   "codecId": "sql/varchar@1",
                   "dataType": "pg/varchar",
@@ -3544,6 +4262,305 @@
                 ]
               },
               "uniques": []
+            },
+            "day_closing_payment_method_totals": {
+              "columns": {
+                "created_at": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "day_closing_id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "expected_amount": {
+                  "codecId": "pg/numeric@1",
+                  "dataType": "pg/numeric",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 14,
+                    "scale": 2
+                  }
+                },
+                "id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "payment_method_id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "payment_method_name": {
+                  "codecId": "sql/varchar@1",
+                  "dataType": "pg/varchar",
+                  "nullable": false,
+                  "typeParams": {
+                    "length": 60
+                  }
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "dcpmt_closing_idx_ec600ec3"
+                  },
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "day_closing_id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "day_closing_payment_method_totals"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "day_closings"
+                  }
+                },
+                {
+                  "index": {
+                    "name": "dcpmt_method_idx_fed8aa63"
+                  },
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "payment_method_id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "day_closing_payment_method_totals"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "payment_methods"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "day_closing_id"
+                  ],
+                  "name": "dcpmt_closing_idx_ec600ec3",
+                  "prefix": "dcpmt_closing_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "day_closing_id",
+                    "payment_method_id"
+                  ],
+                  "name": "dcpmt_closing_method_unique_13d8e689",
+                  "prefix": "dcpmt_closing_method_unique",
+                  "unique": true
+                },
+                {
+                  "columns": [
+                    "payment_method_id"
+                  ],
+                  "name": "dcpmt_method_idx_fed8aa63",
+                  "prefix": "dcpmt_method_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
+            },
+            "day_closings": {
+              "checks": [
+                {
+                  "expression": "actual_cash >= 0",
+                  "name": "day_closings_actual_cash_non_negative_c0bc8ce9",
+                  "prefix": "day_closings_actual_cash_non_negative"
+                },
+                {
+                  "expression": "\"status\" IN ('closed')",
+                  "name": "day_closings_status_check_d46bc781",
+                  "prefix": "day_closings_status_check"
+                },
+                {
+                  "expression": "cash_variance = actual_cash - expected_cash",
+                  "name": "day_closings_variance_consistent_9522a66b",
+                  "prefix": "day_closings_variance_consistent"
+                },
+                {
+                  "expression": "cash_variance = 0 OR (variance_reason IS NOT NULL AND length(btrim(variance_reason)) > 0)",
+                  "name": "day_closings_variance_needs_reason_a02a126f",
+                  "prefix": "day_closings_variance_needs_reason"
+                }
+              ],
+              "columns": {
+                "actual_cash": {
+                  "codecId": "pg/numeric@1",
+                  "dataType": "pg/numeric",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 14,
+                    "scale": 2
+                  }
+                },
+                "business_timezone": {
+                  "codecId": "sql/varchar@1",
+                  "dataType": "pg/varchar",
+                  "nullable": false,
+                  "typeParams": {
+                    "length": 64
+                  }
+                },
+                "cash_variance": {
+                  "codecId": "pg/numeric@1",
+                  "dataType": "pg/numeric",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 14,
+                    "scale": 2
+                  }
+                },
+                "closed_at": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "closed_by": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "closing_date": {
+                  "codecId": "pg/date-string@1",
+                  "dataType": "pg/date",
+                  "nullable": false
+                },
+                "created_at": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "expected_cash": {
+                  "codecId": "pg/numeric@1",
+                  "dataType": "pg/numeric",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 14,
+                    "scale": 2
+                  }
+                },
+                "id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "status": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "default": {
+                    "kind": "literal",
+                    "value": "closed"
+                  },
+                  "nullable": false,
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "DayClosingStatus",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
+                },
+                "updated_at": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "variance_reason": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": true
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "day_closings_closed_by_idx_e9198667"
+                  },
+                  "onDelete": "restrict",
+                  "source": {
+                    "columns": [
+                      "closed_by"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "day_closings"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "users"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "closed_at"
+                  ],
+                  "name": "day_closings_closed_at_idx_15fac1f4",
+                  "prefix": "day_closings_closed_at_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "closed_by"
+                  ],
+                  "name": "day_closings_closed_by_idx_e9198667",
+                  "prefix": "day_closings_closed_by_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": [
+                {
+                  "columns": [
+                    "closing_date"
+                  ]
+                }
+              ]
             },
             "idempotency_keys": {
               "columns": {
@@ -3871,6 +4888,132 @@
               },
               "uniques": []
             },
+            "notifications": {
+              "columns": {
+                "created_at": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "data": {
+                  "codecId": "pg/jsonb@1",
+                  "dataType": "pg/jsonb",
+                  "nullable": true
+                },
+                "id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "message": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false
+                },
+                "read_at": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "title": {
+                  "codecId": "sql/varchar@1",
+                  "dataType": "pg/varchar",
+                  "nullable": false,
+                  "typeParams": {
+                    "length": 160
+                  }
+                },
+                "type": {
+                  "codecId": "sql/varchar@1",
+                  "dataType": "pg/varchar",
+                  "nullable": false,
+                  "typeParams": {
+                    "length": 64
+                  }
+                },
+                "updated_at": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "user_id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "notifications_user_id_idx_6c952402"
+                  },
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "user_id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "notifications"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "users"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "user_id",
+                    "created_at",
+                    "id"
+                  ],
+                  "name": "notifications_user_created_idx_2fd7282d",
+                  "prefix": "notifications_user_created_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "user_id"
+                  ],
+                  "name": "notifications_user_id_idx_6c952402",
+                  "prefix": "notifications_user_id_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "user_id",
+                    "created_at"
+                  ],
+                  "name": "notifications_user_unread_idx_bec5a2c7",
+                  "prefix": "notifications_user_unread_idx",
+                  "unique": false,
+                  "where": "read_at IS NULL"
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": []
+            },
             "password_reset_tokens": {
               "columns": {
                 "created_at": {
@@ -3979,6 +5122,14 @@
                 }
               ],
               "columns": {
+                "code": {
+                  "codecId": "sql/varchar@1",
+                  "dataType": "pg/varchar",
+                  "nullable": false,
+                  "typeParams": {
+                    "length": 50
+                  }
+                },
                 "created_at": {
                   "codecId": "pg/timestamptz-date@1",
                   "dataType": "pg/timestamptz",
@@ -3989,6 +5140,14 @@
                   "nullable": false,
                   "typeParams": {
                     "precision": 3
+                  }
+                },
+                "description": {
+                  "codecId": "sql/varchar@1",
+                  "dataType": "pg/varchar",
+                  "nullable": true,
+                  "typeParams": {
+                    "length": 255
                   }
                 },
                 "id": {
@@ -4051,7 +5210,13 @@
                   "id"
                 ]
               },
-              "uniques": []
+              "uniques": [
+                {
+                  "columns": [
+                    "code"
+                  ]
+                }
+              ]
             },
             "permissions": {
               "columns": {
@@ -5122,6 +6287,13 @@
               "indexes": [
                 {
                   "columns": [
+                    "total"
+                  ],
+                  "name": "idx_transactions_total",
+                  "unique": false
+                },
+                {
+                  "columns": [
                     "cancelled_by"
                   ],
                   "name": "transactions_cancelled_by_idx_894c9cde",
@@ -5256,6 +6428,144 @@
                 {
                   "columns": [
                     "reference_no"
+                  ]
+                }
+              ]
+            },
+            "user_devices": {
+              "checks": [
+                {
+                  "expression": "\"platform\" IN ('ios', 'android')",
+                  "name": "user_devices_platform_check_1117fe55",
+                  "prefix": "user_devices_platform_check"
+                }
+              ],
+              "columns": {
+                "created_at": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "default": {
+                    "expression": "now()",
+                    "kind": "function"
+                  },
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "device_name": {
+                  "codecId": "sql/varchar@1",
+                  "dataType": "pg/varchar",
+                  "nullable": true,
+                  "typeParams": {
+                    "length": 120
+                  }
+                },
+                "id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                },
+                "is_active": {
+                  "codecId": "pg/bool@1",
+                  "dataType": "pg/bool",
+                  "default": {
+                    "kind": "literal",
+                    "value": true
+                  },
+                  "nullable": false
+                },
+                "last_used_at": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": true,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "platform": {
+                  "codecId": "pg/text@1",
+                  "dataType": "pg/text",
+                  "nullable": false,
+                  "valueSet": {
+                    "entityKind": "valueSet",
+                    "entityName": "DevicePlatform",
+                    "namespaceId": "public",
+                    "plane": "storage"
+                  }
+                },
+                "push_token": {
+                  "codecId": "sql/varchar@1",
+                  "dataType": "pg/varchar",
+                  "nullable": false,
+                  "typeParams": {
+                    "length": 255
+                  }
+                },
+                "updated_at": {
+                  "codecId": "pg/timestamptz-date@1",
+                  "dataType": "pg/timestamptz",
+                  "nullable": false,
+                  "typeParams": {
+                    "precision": 3
+                  }
+                },
+                "user_id": {
+                  "codecId": "pg/uuid@1",
+                  "dataType": "pg/uuid",
+                  "nullable": false
+                }
+              },
+              "foreignKeys": [
+                {
+                  "index": {
+                    "name": "user_devices_user_id_idx_6c952402"
+                  },
+                  "onDelete": "cascade",
+                  "source": {
+                    "columns": [
+                      "user_id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "user_devices"
+                  },
+                  "target": {
+                    "columns": [
+                      "id"
+                    ],
+                    "namespaceId": "public",
+                    "tableName": "users"
+                  }
+                }
+              ],
+              "indexes": [
+                {
+                  "columns": [
+                    "user_id",
+                    "is_active"
+                  ],
+                  "name": "user_devices_user_active_idx_cacd3433",
+                  "prefix": "user_devices_user_active_idx",
+                  "unique": false
+                },
+                {
+                  "columns": [
+                    "user_id"
+                  ],
+                  "name": "user_devices_user_id_idx_6c952402",
+                  "prefix": "user_devices_user_id_idx",
+                  "unique": false
+                }
+              ],
+              "primaryKey": {
+                "columns": [
+                  "id"
+                ]
+              },
+              "uniques": [
+                {
+                  "columns": [
+                    "push_token"
                   ]
                 }
               ]
@@ -5592,6 +6902,19 @@
                 "expense"
               ]
             },
+            "DayClosingStatus": {
+              "kind": "valueSet",
+              "values": [
+                "closed"
+              ]
+            },
+            "DevicePlatform": {
+              "kind": "valueSet",
+              "values": [
+                "ios",
+                "android"
+              ]
+            },
             "EntityStatus": {
               "kind": "valueSet",
               "values": [
@@ -5658,10 +6981,10 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "ca625c5cbff1bda379bfd96a214292e533057a9fe7da72a2a24a7f53106f17d7"
+    "storageHash": "d89cc69ab6633d0bef4ce4afbda2d11a1e90c4b3cc8e444b07162b05481f6b4c"
   },
   "execution": {
-    "executionHash": "7bba9f8ae04ca1fcd4c527ae062f4dd8a12facc5322c89b5ecebdc4e70e53c0d",
+    "executionHash": "7de859699d2a8bee543301f1d5e30309c493bc6203d0cf19063f77a798fa77e1",
     "mutations": {
       "defaults": [
         {
@@ -5836,6 +7159,77 @@
             }
           },
           "ref": {
+            "entry": "day_closing_payment_method_totals",
+            "field": "created_at",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "uuidv7",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "day_closing_payment_method_totals",
+            "field": "id",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "timestampNow",
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
+          },
+          "ref": {
+            "entry": "day_closings",
+            "field": "created_at",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "uuidv7",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "day_closings",
+            "field": "id",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "timestampNow",
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
+          },
+          "onUpdate": {
+            "id": "timestampNow",
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
+          },
+          "ref": {
+            "entry": "day_closings",
+            "field": "updated_at",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "timestampNow",
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
+          },
+          "ref": {
             "entry": "idempotency_keys",
             "field": "created_at",
             "namespace": "public"
@@ -5894,6 +7288,52 @@
           },
           "ref": {
             "entry": "items",
+            "field": "updated_at",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "timestampNow",
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
+          },
+          "ref": {
+            "entry": "notifications",
+            "field": "created_at",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "uuidv7",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "notifications",
+            "field": "id",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "timestampNow",
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
+          },
+          "onUpdate": {
+            "id": "timestampNow",
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
+          },
+          "ref": {
+            "entry": "notifications",
             "field": "updated_at",
             "namespace": "public"
           }
@@ -6174,6 +7614,52 @@
           },
           "ref": {
             "entry": "transactions",
+            "field": "updated_at",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "timestampNow",
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
+          },
+          "ref": {
+            "entry": "user_devices",
+            "field": "created_at",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "uuidv7",
+            "kind": "generator"
+          },
+          "ref": {
+            "entry": "user_devices",
+            "field": "id",
+            "namespace": "public"
+          }
+        },
+        {
+          "onCreate": {
+            "id": "timestampNow",
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
+          },
+          "onUpdate": {
+            "id": "timestampNow",
+            "kind": "generator",
+            "params": {
+              "precision": 3
+            }
+          },
+          "ref": {
+            "entry": "user_devices",
             "field": "updated_at",
             "namespace": "public"
           }

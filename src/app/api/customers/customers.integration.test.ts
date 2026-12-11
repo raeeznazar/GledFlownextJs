@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 
 import { NextRequest } from 'next/server';
 import { beforeAll, describe, expect, it } from 'vitest';
@@ -44,7 +44,9 @@ async function call(
 }
 
 SUITE('Customers API (CUS-01..CUS-06)', () => {
-  const tag = randomUUID().slice(0, 6);
+  // Letters only: a digit in the tag would make the customer search also match phone numbers, so
+  // leftover customers from earlier runs could leak into this run's search results.
+  const tag = Array.from(randomBytes(6), byte => String.fromCharCode(97 + (byte % 26))).join('');
   const n = (label: string): string => `${label} ${tag}`;
   const phoneSeed = String(Math.floor(Math.random() * 9_000_000) + 1_000_000);
   let admin = '';
@@ -124,7 +126,7 @@ SUITE('Customers API (CUS-01..CUS-06)', () => {
   beforeAll(async () => {
     [admin, adminId] = await makeUser('Admin');
     [staff, staffId] = await makeUser('Staff');
-    paymentMethodId = (await db.orm.public.PaymentMethod.create({ name: n('PM') })).id;
+    paymentMethodId = (await db.orm.public.PaymentMethod.create({ name: n('PM'), code: `pm_${tag.replace(/[^a-z0-9]/gi, '').toLowerCase()}` })).id;
     categoryId = (await db.orm.public.Category.create({ name: n('Cat'), kind: 'income' })).id;
   });
 

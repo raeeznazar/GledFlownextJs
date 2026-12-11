@@ -1,7 +1,10 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
+  // The API specification publishes every path under /api/v1; routes live under /api.
+  async rewrites() {
+    return [{ source: "/api/v1/:path*", destination: "/api/:path*" }];
+  },
   cacheComponents: true,
   partialPrefetching: true,
   turbopack: {

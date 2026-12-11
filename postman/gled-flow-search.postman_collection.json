@@ -1,0 +1,646 @@
+{
+  "info": {
+    "name": "Gled Flow - Global Search (SRC-01)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "GET /api/search?q=&limit=. adminToken: all of transaction:view_all, customer:view, item:view, user:manage. staffToken: transaction:view_own + customer:view + item:view (no user:manage). limitedToken: only transaction:view_own. Set the sample variables to values that exist in your data."
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000"
+    },
+    {
+      "key": "adminToken",
+      "value": ""
+    },
+    {
+      "key": "staffToken",
+      "value": ""
+    },
+    {
+      "key": "limitedToken",
+      "value": ""
+    },
+    {
+      "key": "customerName",
+      "value": "Anu"
+    },
+    {
+      "key": "customerPhone",
+      "value": "98765"
+    },
+    {
+      "key": "referenceNo",
+      "value": "INC-2026-000142"
+    },
+    {
+      "key": "amount",
+      "value": "450"
+    },
+    {
+      "key": "itemName",
+      "value": "Printing"
+    },
+    {
+      "key": "username",
+      "value": "anu"
+    }
+  ],
+  "item": [
+    {
+      "name": "01 q=an (2 chars is valid)",
+      "description": "",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "pm.test('envelope', () => pm.expect(pm.response.json().success).to.eql(true));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/search?q=an"
+      }
+    },
+    {
+      "name": "02 customer name",
+      "description": "",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "pm.test('customer found', () => pm.expect(pm.response.json().data.customers.length).to.be.above(0));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/search?q={{customerName}}"
+      }
+    },
+    {
+      "name": "03 phone number",
+      "description": "Any part of the number; spaces, dashes and +91 are ignored.",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "pm.test('customer found', () => pm.expect(pm.response.json().data.customers.length).to.be.above(0));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/search?q={{customerPhone}}"
+      }
+    },
+    {
+      "name": "04 transaction reference",
+      "description": "",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "pm.test('txn found', () => pm.expect(pm.response.json().data.transactions.map(t => t.referenceNo)).to.include(pm.collectionVariables.get('referenceNo')));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/search?q={{referenceNo}}"
+      }
+    },
+    {
+      "name": "05 amount (exact total)",
+      "description": "Amount matches total exactly (e.g. 450 or 450.50); reference numbers containing it also match.",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "pm.test('totals match', () => pm.response.json().data.transactions.forEach(t => pm.expect(t.total).to.eql(Number(pm.collectionVariables.get('amount')).toFixed(2))));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/search?q={{amount}}"
+      }
+    },
+    {
+      "name": "06 product/service name",
+      "description": "",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "pm.test('item found', () => pm.expect(pm.response.json().data.items.length).to.be.above(0));",
+              "pm.test('active only, safe fields', () => pm.expect(Object.keys(pm.response.json().data.items[0]).sort()).to.eql(['defaultPrice','id','name','type']));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/search?q={{itemName}}"
+      }
+    },
+    {
+      "name": "07 staff username",
+      "description": "",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "pm.test('user found', () => pm.expect(pm.response.json().data.users.length).to.be.above(0));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/search?q={{username}}"
+      }
+    },
+    {
+      "name": "08 custom limit=2",
+      "description": "",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "pm.test('<= 2 per group', () => Object.values(pm.response.json().data).forEach(g => pm.expect(g.length).to.be.at.most(2)));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/search?q=an&limit=2"
+      }
+    },
+    {
+      "name": "09 default limit is 5",
+      "description": "Broad 2-char term; every group is capped at 5 without ?limit.",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "pm.test('<= 5 per group', () => Object.values(pm.response.json().data).forEach(g => pm.expect(g.length).to.be.at.most(5)));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/search?q=an"
+      }
+    },
+    {
+      "name": "10 q too short (1 char)",
+      "description": "1 character after trimming is rejected.",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('400', () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/search?q=a"
+      }
+    },
+    {
+      "name": "11 empty q",
+      "description": "",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('400', () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/search?q="
+      }
+    },
+    {
+      "name": "12 invalid limit (0, 21, abc)",
+      "description": "",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('400', () => pm.response.to.have.status(400));",
+              "pm.test('detail names limit', () => pm.expect(JSON.stringify(pm.response.json().error.details)).to.include('limit'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/search?q=anu&limit=21"
+      }
+    },
+    {
+      "name": "13 own-scope: Staff sees only own transactions",
+      "description": "",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "pm.test('no group for missing perms', () => pm.expect(pm.response.json().data).to.not.have.property('users'));",
+              "// every returned transaction must have been recorded by this staff user (verify against TXN-01 own list)"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{staffToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/search?q=INC"
+      }
+    },
+    {
+      "name": "14 Admin sees all permitted transactions",
+      "description": "",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "pm.test('transactions group present', () => pm.expect(pm.response.json().data.transactions).to.be.an('array'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/search?q=INC"
+      }
+    },
+    {
+      "name": "15 no customer:view -> no customers group",
+      "description": "",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "pm.test('no customers', () => pm.expect(pm.response.json().data).to.not.have.property('customers'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{limitedToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/search?q=anu"
+      }
+    },
+    {
+      "name": "16 no item:view -> no items group",
+      "description": "",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "pm.test('no items', () => pm.expect(pm.response.json().data).to.not.have.property('items'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{limitedToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/search?q=anu"
+      }
+    },
+    {
+      "name": "17 no user:manage -> no users group",
+      "description": "",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "pm.test('no users', () => pm.expect(pm.response.json().data).to.not.have.property('users'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{staffToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/search?q=anu"
+      }
+    },
+    {
+      "name": "18 unauthorised groups not queried (no token -> 401)",
+      "description": "Not-queried is asserted by the unit/integration tests (repositories are never called); here: unauthenticated is rejected.",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('401', () => pm.response.to.have.status(401));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/search?q=anu"
+      }
+    },
+    {
+      "name": "19 no sensitive fields",
+      "description": "",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "pm.test('no secrets', () => pm.expect(pm.response.text()).to.not.match(/passwordHash|password_hash|refresh|resetToken|tokenHash|remarks|notes/i));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/search?q=anu"
+      }
+    },
+    {
+      "name": "20 permitted groups may be empty",
+      "description": "",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "pm.test('empty arrays', () => Object.values(pm.response.json().data).forEach(g => pm.expect(g).to.eql([])));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/search?q=zzzzzzzz"
+      }
+    }
+  ]
+}

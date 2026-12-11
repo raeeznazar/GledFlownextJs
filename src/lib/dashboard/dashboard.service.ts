@@ -3,8 +3,10 @@ import { db } from '@/prisma/db';
 import { validationFailed } from '../common/errors';
 import { TransactionPermission, type TListScope } from '../transactions/constants';
 import { toZonedIso } from '../transactions/date-range';
-import { formatMoney, toDecimal, type TDecimal } from '../transactions/money';
+import { type TDecimal } from '../transactions/money';
 import { resolveScope } from '../transactions/scope.service';
+
+import { collectionToJson, getCollection, type ICollection } from '../analytics/collection';
 
 import { AnalyticsPermission, CompareMode } from './constants';
 import { buildMetric, sum, type IMetric } from './metrics';
@@ -72,7 +74,11 @@ function totals(rows: readonly IMethodRow[], field: 'income' | 'refund' | 'expen
   };
 }
 
-export function buildFinancials(rows: readonly IMethodRow[], hasPrevious: boolean): IFinancials {
+export function buildFinancials(
+  rows: readonly IMethodRow[],
+  hasPrevious: boolean,
+  collection: ICollection,
+): IFinancials {
   const income = totals(rows, 'income');
   const refund = totals(rows, 'refund');
   const expense = totals(rows, 'expense');
@@ -87,33 +93,14 @@ export function buildFinancials(rows: readonly IMethodRow[], hasPrevious: boolea
   const metric = (pair: IPair): IMetric =>
     buildMetric(pair.current, hasPrevious ? pair.previous : null);
 
-  // Collection (spec 10): income totals minus refund amounts, by payment method.
-  const byMethod = rows
-    .map(row => ({
-      id: row.paymentMethodId,
-      name: row.paymentMethodName,
-      amount: toDecimal(row.current.income).minus(toDecimal(row.current.refund)),
-      touched: row.activity.incomeCount + row.activity.refundCount,
-      hasMoney: !toDecimal(row.current.income).isZero() || !toDecimal(row.current.refund).isZero(),
-    }))
-    // A method appears when it moved money in the window (zero-total sales still count).
-    .filter(entry => entry.hasMoney || entry.touched > 0);
-
   return {
     sales: metric(income),
     refunds: metric(refund),
     netRevenue: metric(net),
     expenses: metric(expense),
     profit: metric(profit),
-    collection: {
-      total: formatMoney(net.current),
-      byPaymentMethod: byMethod
-        .sort((a, b) => b.amount.comparedTo(a.amount) || a.name.localeCompare(b.name))
-        .map(entry => ({
-          paymentMethod: { id: entry.id, name: entry.name },
-          amount: formatMoney(entry.amount),
-        })),
-    },
+    // Spec 10: one shared formula (analytics/collection.ts), also behind ANL-03.
+    collection: collectionToJson(collection),
   };
 }
 
@@ -142,11 +129,20 @@ export async function getDashboardSummary(
   const summary = await cachedSummary(key, async () => {
     // An empty previous window (compare = none) matches nothing.
     const previous = windows.previous ?? { from: windows.current.from, to: windows.current.from };
-    const rows = await aggregateWindows(
-      db,
-      { current: windows.current, previous },
-      { kind: scope, userId: actor.userId },
-    );
+    const [rows, collection] = await Promise.all([
+      aggregateWindows(
+        db,
+        { current: windows.current, previous },
+        { kind: scope, userId: actor.userId },
+      ),
+      financials
+        ? getCollection(
+            db,
+            { fromInstant: windows.current.from, toInstant: windows.current.to },
+            actor.timeZone,
+          )
+        : Promise.resolve(null),
+    ]);
 
     const activity: IActivity | undefined = scope
       ? {
@@ -163,7 +159,9 @@ export async function getDashboardSummary(
       asOf: toZonedIso(now, actor.timeZone),
       scope,
       ...(activity ? { activity } : {}),
-      ...(financials ? { financials: buildFinancials(rows, windows.previous !== null) } : {}),
+      ...(collection
+        ? { financials: buildFinancials(rows, windows.previous !== null, collection) }
+        : {}),
       comparison: {
         mode: query.compare,
         previousRange:

@@ -101,7 +101,7 @@ SUITE('Items API (ITM-01..06)', () => {
     expense = await orm.Category.create({ name: n('ItemsExp'), kind: 'expense', sortOrder: 3 });
     sub = await orm.Subcategory.create({ categoryId: income.id, name: n('SubA'), sortOrder: 1 });
     otherSub = await orm.Subcategory.create({ categoryId: otherIncome.id, name: n('SubB'), sortOrder: 1 });
-    paymentMethodId = (await orm.PaymentMethod.create({ name: n('PM') })).id;
+    paymentMethodId = (await orm.PaymentMethod.create({ name: n('PM'), code: `pm_${tag.replace(/[^a-z0-9]/gi, '').toLowerCase()}` })).id;
   });
 
   describe('authorization', () => {

@@ -58,15 +58,6 @@ export const categoryListQuerySchema = z.object({
     .default('subcategories'),
 });
 
-export const lookupQuerySchema = z.object({
-  include: z
-    .string()
-    .refine(value => value.split(',').every(part => part.trim() === 'categories'), {
-      message: 'Only "categories" is available in this build.',
-    })
-    .optional(),
-});
-
 export type TCategoryCreate = z.output<typeof categoryCreateSchema>;
 export type TCategoryUpdate = z.output<typeof categoryUpdateSchema>;
 export type TSubcategoryCreate = z.output<typeof subcategoryCreateSchema>;

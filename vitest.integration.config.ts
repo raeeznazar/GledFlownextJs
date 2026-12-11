@@ -7,5 +7,8 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["src/**/*.integration.test.ts"],
+    // Suites share one database and some assert on global aggregates (day closings snapshot every
+    // payment method), so files run one at a time.
+    fileParallelism: false,
   },
 });

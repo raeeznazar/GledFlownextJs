@@ -9,6 +9,7 @@ import { EntityStatus } from '../common/constants';
 import type { TOrmHost } from '../common/db-helpers';
 import { ApiError } from '../common/errors';
 import { paginate, type IPageMeta } from '../common/pagination';
+import { invalidatingSummaries } from '../dashboard/summary-cache';
 import { formatMoney } from '../transactions/money';
 
 import { ITEM_AUDIT_ENTITY, ItemAuditAction, ItemErrorCode } from './constants';
@@ -184,7 +185,7 @@ export function createItem(audit: IAuditContext, input: TItemCreate): Promise<II
 
 // ---- ITM-04 ---------------------------------------------------------------------------------
 
-export function updateItem(
+function updateItemCommitted(
   audit: IAuditContext,
   itemId: string,
   input: TItemUpdate,
@@ -318,3 +319,5 @@ export function reactivateItem(audit: IAuditContext, itemId: string): Promise<II
     }),
   );
 }
+
+export const updateItem = invalidatingSummaries(updateItemCommitted);

@@ -1,22 +1,24 @@
 import { NextResponse, type NextRequest } from 'next/server';
 
 import { ifNoneMatchHit } from '@/lib/categories/etag';
-import { getCachedLookups } from '@/lib/categories/lookup-cache';
-import { lookupQuerySchema } from '@/lib/categories/schemas';
 import { handleRoute, success } from '@/lib/common/http';
 import { parseQuery } from '@/lib/common/validation';
+import { LOOKUP_CACHE_CONTROL, LOOKUP_VERSION_HEADER } from '@/lib/lookups/constants';
+import { getLookups } from '@/lib/lookups/lookup.service';
+import { lookupQuerySchema } from '@/lib/lookups/schemas';
 
-// LKP-01 — Lookups for any authenticated user. This build serves the active category tree
-// only (spec 12); the other sections belong to their own modules.
+// LKP-01 — bootstrap lookups for any authenticated user (spec 12). Sections that depend on
+// the caller's permissions are part of the hashed content, so the ETag is per audience.
 export function GET(req: NextRequest): Promise<NextResponse> {
-  return handleRoute(req, [], async ({ requestId }) => {
+  return handleRoute(req, [], async ({ requestId, actor }) => {
     parseQuery(lookupQuerySchema, req.nextUrl.searchParams);
-    const { version, categories } = await getCachedLookups();
-    const etag = `"${version}"`;
+    const lookups = await getLookups(actor.permissions);
+    const etag = `"${lookups.version}"`;
     const headers = {
       ETag: etag,
-      'X-Lookups-Version': version,
-      'Cache-Control': 'private, no-cache',
+      [LOOKUP_VERSION_HEADER]: lookups.version,
+      'Cache-Control': LOOKUP_CACHE_CONTROL,
+      Vary: 'Authorization',
     };
     if (ifNoneMatchHit(req.headers.get('if-none-match'), etag)) {
       return new NextResponse(null, {
@@ -24,6 +26,6 @@ export function GET(req: NextRequest): Promise<NextResponse> {
         headers: { ...headers, 'X-Request-Id': requestId },
       });
     }
-    return success({ version, categories }, requestId, { headers });
+    return success(lookups, requestId, { headers });
   });
 }

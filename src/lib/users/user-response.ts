@@ -34,9 +34,8 @@ export interface UserRefSummary {
 
 /**
  * UserDetail = UserSummary + the fields the Staff Detail / deactivate-confirmation
- * screen needs. `transactionsRecorded` is a placeholder: the real schema has no
- * Transaction model yet (mock-db.ts only), so this is always 0 until that
- * migration lands — see the final report's "unresolved schema gaps" section.
+ * screen needs. `transactionsRecorded` is a placeholder: the transaction count is
+ * not wired in here yet, so it is always 0.
  */
 export function mapUserDetail(params: {
   user: UserRow;

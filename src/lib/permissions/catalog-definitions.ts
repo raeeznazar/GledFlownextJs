@@ -68,6 +68,11 @@ export const PERMISSION_DEFINITIONS: readonly PermissionDefinition[] = [
 
   permission("settings:manage", "Manage business settings"),
 
+  // Day closing (spec section 10, Phase 2). The spec names no keys; these are proposed.
+  // Viewing exposes expected cash/UPI/bank totals, so it needs the all-transactions view.
+  permission("day_closing:view", "View day closings", { dependsOn: ["transaction:view_all"] }),
+  permission("day_closing:manage", "Close a business day", { dependsOn: ["day_closing:view"] }),
+
   permission("audit:view", "View audit log"),
 ];
 
@@ -82,6 +87,7 @@ export const MODULE_GROUPS: readonly { key: string; label: string; modules: stri
   { key: "report", label: "Reports", modules: ["report"] },
   { key: "user", label: "Staff & Access", modules: ["user", "role"] },
   { key: "settings", label: "Settings", modules: ["settings"] },
+  { key: "day_closing", label: "Day Closing", modules: ["day_closing"] },
   { key: "audit", label: "Audit", modules: ["audit"] },
 ];
 

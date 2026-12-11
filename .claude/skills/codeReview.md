@@ -465,3 +465,53 @@ Verdicts:
 - Output Summary Table before Score Block
 - If diff is clean, say so explicitly and award full score
 - Be direct — no generic advice that applies to all code
+
+---
+
+## PROJECT OVERRIDES — Gled Flow (Next.js 16 + Prisma 8 + Zod)
+
+This repo is Next.js only. Apply the Next JS, React JS, TypeScript, async, error-handling,
+testing and security sections; **ignore NestJS, Express and React Native sections**. Where this
+section conflicts with anything above, this section wins.
+
+### When generating code (not just reviewing)
+
+Treat these rules as requirements. Before finishing, run the review yourself on your own diff and
+fix every CRITICAL, MAJOR and CARELESS finding so the change scores at least 8.0.
+
+Pre-submit checklist:
+
+- [ ] No `any`, no unexplained `as`; explicit return types on exported functions
+- [ ] Input validated with Zod before use (`parseBody` / `parseQuery`); list endpoints follow
+      `list-pagination/SKILL.md` and enforce max page size
+- [ ] Permission check on every protected route (`handleRoute(req, [Permission.X], ...)`)
+- [ ] Errors thrown as `ApiError` / domain helpers; no empty `catch`; no raw DB errors to clients
+- [ ] Independent awaits use `Promise.all`; no per-item query in a loop (batch it)
+- [ ] Multi-step writes use a transaction; indexes exist for new filter/sort columns
+- [ ] Shared constants are `as const` objects + derived `T...` union, in the domain
+      `constants.ts`; tunables read from `src/lib/common/config.ts` / `.env.example`
+- [ ] Money is a decimal string; no secrets or `.env` values in code
+- [ ] No `console.*` (use `@/lib/logger`), no dead or commented-out code, no unused imports
+- [ ] Unit tests (`*.spec.ts`) for new logic; integration test for new/changed endpoints; no
+      `.only` / `.skip`
+- [ ] Import order, naming and formatting match the rules above and the surrounding files
+
+### Conflicts resolved for this repo
+
+| Generic rule above | What this repo does |
+| --- | --- |
+| "Use `enum` for fixed sets" (TypeScript Standards) | Use `as const` object + derived union type, as the Shared Constants section says. Never a TS `enum` |
+| Multi-tenant: every query tenant-scoped, else CRITICAL | **Does not apply.** One database per business; never add `business_id` or tenant filters |
+| Next.js: "Data fetching in Server Components, never `useEffect`" | The dashboard UI is client-rendered; server state goes through TanStack Query hooks (`src/hooks`) -> axios services (`src/services`). Do not hand-copy fetched data into `useState` |
+| `ConfigService` / `process.env` rules | Read env through `src/lib/common/config.ts`; document every variable in `.env.example` |
+| Express/Nest "DTOs", Joi, class-validator | Zod only |
+| "Unit tests colocated `*.spec.ts`" | Same, plus `*.integration.test.ts` for DB-backed endpoint tests |
+| Quote style / semicolons | Match the file you edit: `src/**` uses single quotes and semicolons. Config files at the repo root use double quotes; leave them as they are |
+| Prisma | Prisma 8 contract API (`db.orm`, `db.sql`), not `@prisma/client`. Use the `prisma-8` skill |
+| Next.js APIs | Verify against `node_modules/next/dist/docs/` first; this version has breaking changes |
+
+### Hard stops
+
+- Never run tests or seeds against the dev DB; use a `*_test` database.
+- Never hand-edit a merged migration.
+- Never commit `.env`, secrets or real credentials.

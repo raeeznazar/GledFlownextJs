@@ -180,7 +180,7 @@ SUITE('Transactions API (TXN-01..TXN-07)', () => {
       name: `Other cat item ${tag}`, itemType: 'product', categoryId: expenseCat.id,
     });
     const inactiveCustomer = await orm.Customer.create({ name: `Inactive cust ${tag}`, status: 'inactive' });
-    const inactivePm = await orm.PaymentMethod.create({ name: `Inactive pm ${tag}`, status: 'inactive' });
+    const inactivePm = await orm.PaymentMethod.create({ name: `Inactive pm ${tag}`, code: `inactive_${tag}`, status: 'inactive' });
     ids = {
       incomeCat: incomeCat.id, expenseCat: expenseCat.id, sub: sub.id, otherSub: otherSub.id,
       item: item.id, customer: customer.id, cash: cash.id, upi: upi.id,

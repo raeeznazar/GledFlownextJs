@@ -1,0 +1,156 @@
+{
+  "info": {
+    "name": "Gled Flow - Lookups (LKP-01)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "GET /api/lookups. Set baseUrl, adminToken (user:manage) and staffToken (no user:manage). Run in order: the first request stores the ETag."
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000"
+    },
+    {
+      "key": "adminToken",
+      "value": ""
+    },
+    {
+      "key": "staffToken",
+      "value": ""
+    },
+    {
+      "key": "adminEtag",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Admin: full lookups (200 + ETag)",
+      "description": "Example data: transactionTypes, transactionStatuses, itemTypes, datePresets, compareOptions, granularities, paymentMethods [{id,name,sortOrder}], categories {income[],expense[]} with nested subcategories, staff [{id,name}], version.",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "pm.test('private no-cache', () => pm.expect(pm.response.headers.get('Cache-Control')).to.eql('private, no-cache'));",
+              "pm.test('has ETag', () => pm.expect(pm.response.headers.get('ETag')).to.match(/^\"lk_/));",
+              "pm.test('staff section present', () => pm.expect(pm.response.json().data.staff).to.be.an('array'));",
+              "pm.collectionVariables.set('adminEtag', pm.response.headers.get('ETag'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/lookups"
+      }
+    },
+    {
+      "name": "Admin: revalidate (304, no body)",
+      "description": "Unchanged data returns 304 with the ETag and no body.",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('304', () => pm.response.to.have.status(304));",
+              "pm.test('empty body', () => pm.expect(pm.response.text()).to.eql(''));",
+              "pm.test('same ETag', () => pm.expect(pm.response.headers.get('ETag')).to.eql(pm.collectionVariables.get('adminEtag')));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{adminToken}}"
+          },
+          {
+            "key": "If-None-Match",
+            "value": "{{adminEtag}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/lookups"
+      }
+    },
+    {
+      "name": "Staff: no staff section, different ETag",
+      "description": "Callers without user:manage never receive staff; their ETag differs from the admin's.",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200 (admin ETag does not match)', () => pm.response.to.have.status(200));",
+              "pm.test('no staff key', () => pm.expect(pm.response.json().data).to.not.have.property('staff'));",
+              "pm.test('different ETag', () => pm.expect(pm.response.headers.get('ETag')).to.not.eql(pm.collectionVariables.get('adminEtag')));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{staffToken}}"
+          },
+          {
+            "key": "If-None-Match",
+            "value": "{{adminEtag}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/lookups"
+      }
+    },
+    {
+      "name": "Unauthenticated (401)",
+      "description": "No token.",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('401', () => pm.response.to.have.status(401));",
+              "pm.test('envelope', () => pm.expect(pm.response.json().success).to.eql(false));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/api/lookups"
+      }
+    }
+  ]
+}

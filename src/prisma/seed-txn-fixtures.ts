@@ -44,7 +44,7 @@ async function main(): Promise<void> {
     for (const [index, name] of ['Cash', 'UPI', 'Card'].entries()) {
       await ensure(
         () => orm.PaymentMethod.where({ name }).first(),
-        () => orm.PaymentMethod.create({ name, sortOrder: index }),
+        () => orm.PaymentMethod.create({ name, code: name.toLowerCase(), sortOrder: index }),
       );
     }
     const printing = await ensure(

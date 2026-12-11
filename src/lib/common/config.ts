@@ -15,6 +15,7 @@ export const CONFIG_DEFAULTS = {
   futureToleranceMinutes: 5,
   maxTotal: '9999999999.99',
   maxCsvValues: 100,
+  maxDevicesPerUser: 10,
 } as const;
 
 type TEnv = Readonly<Record<string, string | undefined>>;
@@ -71,5 +72,31 @@ export function readTransactionConfig(env: TEnv = process.env): ITransactionConf
       ) * MINUTE_MS,
     maxTotal: decimalString(env['TRANSACTION_MAX_TOTAL'], CONFIG_DEFAULTS.maxTotal),
     maxCsvValues: positiveInteger(env['FILTER_MAX_CSV_VALUES'], CONFIG_DEFAULTS.maxCsvValues),
+  };
+}
+
+export interface IAnalyticsConfig {
+  /**
+   * [D-15] Item cost/profit is exposed only when the business has approved cost snapshots.
+   * Unconfirmed in the spec, so the default is off (cost, profit and margin are null).
+   */
+  readonly costEnabled: boolean;
+}
+
+export function readAnalyticsConfig(env: TEnv = process.env): IAnalyticsConfig {
+  return { costEnabled: env['ANALYTICS_COST_ENABLED']?.trim().toLowerCase() === 'true' };
+}
+
+export interface INotificationConfig {
+  /** Active push devices one user may hold; registering another is refused until one is removed. */
+  readonly maxDevicesPerUser: number;
+}
+
+export function readNotificationConfig(env: TEnv = process.env): INotificationConfig {
+  return {
+    maxDevicesPerUser: positiveInteger(
+      env['NOTIFICATIONS_MAX_DEVICES_PER_USER'],
+      CONFIG_DEFAULTS.maxDevicesPerUser,
+    ),
   };
 }

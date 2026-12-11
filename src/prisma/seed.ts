@@ -3,6 +3,7 @@
  * Run with: npm run seed
  *
  * - Permissions: inserted, or updated only when they differ from code; never deleted.
+ * - Business settings: the singleton row is created with placeholder values only when absent.
  * - System roles: inserted or updated by name; their role_permissions are reconciled
  *   to the approved set (missing added, extras removed). Custom roles and user
  *   overrides are never touched.
@@ -27,7 +28,12 @@ interface ISeedSummary {
   rolesChecked: number;
   mappingsAdded: number;
   mappingsRemoved: number;
+  businessSettingsCreated: boolean;
 }
+
+/** BIZ-01..03 assume the singleton row exists; a fresh database gets a placeholder profile. */
+const DEFAULT_BUSINESS_NAME = "My Business";
+const DEFAULT_BUSINESS_TYPE = "general";
 
 async function seed(): Promise<ISeedSummary> {
   // Statements on one transaction connection cannot run concurrently, so writes are sequential.
@@ -39,7 +45,16 @@ async function seed(): Promise<ISeedSummary> {
       rolesChecked: 0,
       mappingsAdded: 0,
       mappingsRemoved: 0,
+      businessSettingsCreated: false,
     };
+
+    if (!(await orm.BusinessSettings.first())) {
+      await orm.BusinessSettings.create({
+        name: DEFAULT_BUSINESS_NAME,
+        businessType: DEFAULT_BUSINESS_TYPE,
+      });
+      summary.businessSettingsCreated = true;
+    }
 
     const permissionPlan = planPermissionSync(await orm.Permission.all(), PERMISSION_DEFINITIONS);
     for (const { key, ...fields } of permissionPlan.toCreate) {
