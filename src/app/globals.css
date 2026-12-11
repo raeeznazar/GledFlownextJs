@@ -34,6 +34,8 @@
   --brand-subtle: #eaf0fe;
   /* Always-dark brand panel (login hero), independent of light/dark theme */
   --brand-ink-panel: #071126;
+  /* Sthiratha logo red, used as a sparing accent */
+  --accent-red: #ed1c24;
 
   /* Semantic status */
   --success: #10b981;
@@ -154,6 +156,7 @@
   --color-brand-ink: var(--brand-ink);
   --color-brand-subtle: var(--brand-subtle);
   --color-brand-ink-panel: var(--brand-ink-panel);
+  --color-accent-red: var(--accent-red);
 
   --color-success: var(--success);
   --color-success-bg: var(--success-bg);

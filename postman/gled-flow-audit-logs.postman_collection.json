@@ -1,0 +1,544 @@
+{
+  "info": {
+    "name": "Gled Flow - Audit Logs (AUD-01)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000"
+    },
+    {
+      "key": "accessToken",
+      "value": ""
+    },
+    {
+      "key": "noAuditToken",
+      "value": ""
+    },
+    {
+      "key": "transactionId",
+      "value": ""
+    },
+    {
+      "key": "userId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "00 Setup",
+      "item": [
+        {
+          "name": "Login (user with audit:view; sets accessToken)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.collectionVariables.set('accessToken', pm.response.json().data.accessToken);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/auth/login",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"identifier\": \"<admin identifier>\",\n  \"password\": \"<password>\"\n}"
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "AUD-01 Audit logs",
+      "item": [
+        {
+          "name": "1 No filters",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "const b=pm.response.json(); pm.test('envelope', () => { pm.expect(b.meta.page).to.eql(1); pm.expect(b.meta.limit).to.eql(20); pm.expect(b.meta.sortOrder).to.eql('desc'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/audit-logs",
+            "description": "**Permission:** `audit:view`. Defaults: page 1, limit 20, sortOrder desc."
+          }
+        },
+        {
+          "name": "2 Page 1, limit 10",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('limit', () => pm.expect(pm.response.json().data.length).to.be.at.most(10));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/audit-logs?page=1&limit=10",
+            "description": "**Permission:** `audit:view`. "
+          }
+        },
+        {
+          "name": "3 Page 2",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/audit-logs?page=2&limit=10",
+            "description": "**Permission:** `audit:view`. "
+          }
+        },
+        {
+          "name": "4 entityType=transaction",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/audit-logs?entityType=transaction",
+            "description": "**Permission:** `audit:view`. entityType: transaction|user|role|category|subcategory|item|customer|payment_method|business|auth|export."
+          }
+        },
+        {
+          "name": "5 entityId",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/audit-logs?entityId={{transactionId}}",
+            "description": "**Permission:** `audit:view`. Set the collection variable transactionId. With entityType=transaction this is one transaction's edit history."
+          }
+        },
+        {
+          "name": "6 actorId",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/audit-logs?actorId={{userId}}",
+            "description": "**Permission:** `audit:view`. Set the collection variable userId."
+          }
+        },
+        {
+          "name": "7 action=update",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('all updates', () => pm.response.json().data.forEach(r => pm.expect(r.action).to.eql('update')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/audit-logs?action=update",
+            "description": "**Permission:** `audit:view`. action: create|update|cancel|refund|deactivate|reactivate|permissions_change|login|login_failed|password_reset|export. Each covers several stored codes; the stored code is returned as `event`."
+          }
+        },
+        {
+          "name": "8 Date range",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/audit-logs?startDate=2026-12-01&endDate=2026-12-31",
+            "description": "**Permission:** `audit:view`. YYYY-MM-DD, inclusive, business timezone."
+          }
+        },
+        {
+          "name": "9 Combined filters",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/audit-logs?entityType=transaction&actorId={{userId}}&action=update&startDate=2026-12-01&endDate=2026-12-31",
+            "description": "**Permission:** `audit:view`. All filters combine with AND."
+          }
+        },
+        {
+          "name": "10 Sort ascending",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/audit-logs?sortOrder=asc",
+            "description": "**Permission:** `audit:view`. "
+          }
+        },
+        {
+          "name": "11 Sort descending",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/audit-logs?sortOrder=desc",
+            "description": "**Permission:** `audit:view`. "
+          }
+        },
+        {
+          "name": "12 Invalid entityType",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 422', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/audit-logs?entityType=session",
+            "description": "422 VALIDATION_FAILED."
+          }
+        },
+        {
+          "name": "13 Invalid action",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 422', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/audit-logs?action=transaction.updated",
+            "description": "422 VALIDATION_FAILED (send the spec value `update`)."
+          }
+        },
+        {
+          "name": "14 Invalid date",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 422', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/audit-logs?startDate=2026-02-30",
+            "description": "422 VALIDATION_FAILED."
+          }
+        },
+        {
+          "name": "15 startDate after endDate",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 422', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/audit-logs?startDate=2026-12-31&endDate=2026-12-01",
+            "description": "422 VALIDATION_FAILED."
+          }
+        },
+        {
+          "name": "16 Unauthenticated",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/audit-logs",
+            "description": "401."
+          }
+        },
+        {
+          "name": "17 Without audit:view (set noAuditToken)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{noAuditToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/audit-logs",
+            "description": "403 PERMISSION_DENIED."
+          }
+        },
+        {
+          "name": "18 No secrets returned",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('no secrets', () => { const t = pm.response.text(); pm.expect(t).to.not.match(/passwordHash|tokenHash|\"refreshToken\":\"(?!\\[REDACTED\\])/); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/audit-logs?action=login",
+            "description": "passwordHash, token hashes and token/secret/password values are never returned (redacted as [REDACTED])."
+          }
+        },
+        {
+          "name": "19 Transaction edit history",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('old/new', () => pm.response.json().data.forEach(r => { pm.expect(r.oldValue).to.be.an('object'); pm.expect(r.newValue).to.be.an('object'); pm.expect(r.actor).to.have.property('id'); }));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{accessToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/audit-logs?entityType=transaction&entityId={{transactionId}}&action=update&sortOrder=asc",
+            "description": "**Permission:** `audit:view`. Each row: oldValue / newValue per edited field, actor, reason, createdAt."
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -5,6 +5,8 @@ description: Use when adding or changing any GET list endpoint (items, transacti
 
 # List endpoints: pagination, filtering, sorting
 
+Code you write here must also pass `.claude/skills/codeReview.md` (see its Project overrides); use the `code-quality` skill.
+
 Source: `GLED_FLOW_API_SPECIFICATION.md.pdf` section 15 ("One vocabulary for every list endpoint"). Follow it exactly; do not invent per-endpoint names.
 
 ## Query parameters

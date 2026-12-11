@@ -33,6 +33,7 @@ export function useCreateTransaction() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["transactions"] });
       queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+      queryClient.invalidateQueries({ queryKey: ["analytics"] });
       show({ tone: "success", title: "Transaction added" });
     },
     onError: (error: Error) => {
@@ -49,6 +50,8 @@ export function useUpdateTransaction() {
       updateTransaction(id, input),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["transactions"] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+      queryClient.invalidateQueries({ queryKey: ["analytics"] });
       show({ tone: "success", title: "Transaction updated" });
     },
     onError: (error: Error) => {
@@ -65,6 +68,7 @@ export function useDeleteTransaction() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["transactions"] });
       queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+      queryClient.invalidateQueries({ queryKey: ["analytics"] });
       show({ tone: "info", title: "Transaction deleted" });
     },
     onError: (error: Error) => {

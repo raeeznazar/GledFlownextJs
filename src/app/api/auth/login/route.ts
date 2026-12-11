@@ -6,8 +6,10 @@ import { NextRequest } from "next/server";
 import { z } from "zod";
 
 import { fail } from "@/lib/api-response";
+import { logger } from "@/lib/logger";
 import {
   INACTIVE_ACCOUNT_MESSAGE,
+  INTERNAL_SERVER_ERROR_MESSAGE,
   INVALID_CREDENTIALS_MESSAGE,
   LOGIN_MAX_ATTEMPTS,
   LOGIN_SUCCESS_MESSAGE,
@@ -37,6 +39,16 @@ const loginRateLimiter = createRateLimiter({
 });
 
 export async function POST(req: NextRequest) {
+  try {
+    return await handleLogin(req);
+  } catch (error) {
+    // Never leak raw DB/runtime errors (connection failures, etc.) to the client.
+    logger.error("Unhandled error in POST /api/auth/login", error);
+    return fail(INTERNAL_SERVER_ERROR_MESSAGE, 500);
+  }
+}
+
+async function handleLogin(req: NextRequest) {
   const body = await req.json().catch(() => null);
   const parsed = loginSchema.safeParse(body);
   if (!parsed.success) {

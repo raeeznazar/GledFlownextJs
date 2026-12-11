@@ -1,0 +1,498 @@
+{
+  "info": {
+    "name": "Gled Flow - Payment Methods (PAY-01..05)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Section 12. Set baseUrl, accessToken (settings:manage) and noPermissionToken. Run in order: PAY-02 stores paymentMethodId."
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000"
+    },
+    {
+      "key": "accessToken",
+      "value": ""
+    },
+    {
+      "key": "noPermissionToken",
+      "value": ""
+    },
+    {
+      "key": "paymentMethodId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "PAY-01 List (all statuses)",
+      "description": "Permission: settings:manage. Auth: Bearer access token.\n\nDefaults: status=all, sortBy=sortOrder, sortOrder=asc, page=1, limit=20 (max 100). Items: {id,name,code,description,sortOrder,isActive,usageCount,createdAt,updatedAt}; meta.page/limit/total/totalPages/hasNextPage/appliedFilters.",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "pm.test('array', () => pm.expect(pm.response.json().data).to.be.an('array'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/payment-methods?status=all&sortBy=sortOrder&sortOrder=asc&page=1&limit=20",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "payment-methods"
+          ],
+          "query": [
+            {
+              "key": "status",
+              "value": "all"
+            },
+            {
+              "key": "sortBy",
+              "value": "sortOrder"
+            },
+            {
+              "key": "sortOrder",
+              "value": "asc"
+            },
+            {
+              "key": "page",
+              "value": "1"
+            },
+            {
+              "key": "limit",
+              "value": "20"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "PAY-01 Search name/code",
+      "description": "search matches name or code (case-insensitive, min 2 chars)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/payment-methods?search=cash&status=active",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "payment-methods"
+          ],
+          "query": [
+            {
+              "key": "search",
+              "value": "cash"
+            },
+            {
+              "key": "status",
+              "value": "active"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "PAY-01 400 invalid query",
+      "description": "400 BAD_REQUEST for unknown status/sortBy or limit > 100",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('400', () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/payment-methods?limit=101",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "payment-methods"
+          ],
+          "query": [
+            {
+              "key": "limit",
+              "value": "101"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "PAY-01 403",
+      "description": "403 PERMISSION_DENIED",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('403', () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{noPermissionToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/payment-methods"
+      }
+    },
+    {
+      "name": "PAY-02 Create",
+      "description": "Permission: settings:manage. Auth: Bearer access token.\n\n201 {id,name,code,description,sortOrder,isActive:true,usageCount:0,createdAt,...}. isActive is not accepted. Audit: payment_method.created.",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('201', () => pm.response.to.have.status(201));",
+              "pm.collectionVariables.set('paymentMethodId', pm.response.json().data.id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/payment-methods",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"UPI\",\n  \"code\": \"upi\",\n  \"description\": \"UPI payments\",\n  \"sortOrder\": 2\n}"
+        }
+      }
+    },
+    {
+      "name": "PAY-02 409 duplicate code",
+      "description": "409 DUPLICATE_PAYMENT_METHOD_CODE (a duplicate name, case-insensitive, is 409 DUPLICATE_PAYMENT_METHOD_NAME)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('409', () => pm.response.to.have.status(409));",
+              "pm.test('code DUPLICATE_PAYMENT_METHOD_CODE', () => pm.expect(pm.response.json().error.code).to.eql('DUPLICATE_PAYMENT_METHOD_CODE'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/payment-methods",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"UPI Again\",\n  \"code\": \"upi\"\n}"
+        }
+      }
+    },
+    {
+      "name": "PAY-02 422 validation",
+      "description": "422 VALIDATION_FAILED: code must be lowercase letters/digits/underscores, name 2-60 chars",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('422', () => pm.response.to.have.status(422));",
+              "pm.test('code VALIDATION_FAILED', () => pm.expect(pm.response.json().error.code).to.eql('VALIDATION_FAILED'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/payment-methods",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"X\",\n  \"code\": \"Bad-Code\"\n}"
+        }
+      }
+    },
+    {
+      "name": "PAY-03 Update",
+      "description": "Permission: settings:manage. Auth: Bearer access token.\n\nname / description (nullable) / sortOrder only; code, id, status are rejected with 422. 404 RESOURCE_NOT_FOUND for an unknown id; 422 for a malformed id.",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/payment-methods/{{paymentMethodId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Bank Transfer\",\n  \"description\": \"Payments received through bank transfer\",\n  \"sortOrder\": 3\n}"
+        }
+      }
+    },
+    {
+      "name": "PAY-03 422 immutable code",
+      "description": "code cannot be changed",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('422', () => pm.response.to.have.status(422));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/payment-methods/{{paymentMethodId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"code\": \"other\"\n}"
+        }
+      }
+    },
+    {
+      "name": "PAY-03 404 unknown id",
+      "description": "404 RESOURCE_NOT_FOUND",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('404', () => pm.response.to.have.status(404));",
+              "pm.test('code RESOURCE_NOT_FOUND', () => pm.expect(pm.response.json().error.code).to.eql('RESOURCE_NOT_FOUND'));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/payment-methods/00000000-0000-4000-8000-000000000000",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Valid name\"\n}"
+        }
+      }
+    },
+    {
+      "name": "PAY-04 Deactivate",
+      "description": "Permission: settings:manage. Auth: Bearer access token.\n\nNo body. 200 {id,isActive:false,deactivatedAt}. Never deletes; history and reports keep the method; new transactions refuse it. Repeat -> 409 PAYMENT_METHOD_ALREADY_INACTIVE.",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/payment-methods/{{paymentMethodId}}/deactivate"
+      }
+    },
+    {
+      "name": "PAY-05 Reactivate",
+      "description": "Permission: settings:manage. Auth: Bearer access token.\n\nNo body. 200 {id,isActive:true,reactivatedAt}. Repeat -> 409 PAYMENT_METHOD_ALREADY_ACTIVE.",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/payment-methods/{{paymentMethodId}}/reactivate"
+      }
+    },
+    {
+      "name": "PAY-05 404 unknown id",
+      "description": "404 RESOURCE_NOT_FOUND",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('404', () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/payment-methods/00000000-0000-4000-8000-000000000000/reactivate"
+      }
+    }
+  ]
+}

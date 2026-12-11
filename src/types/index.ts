@@ -38,34 +38,53 @@ export interface Category {
   createdAt: string;
 }
 
-export type StaffRole = "admin" | "staff" | "ceo";
-
-export interface Permission {
-  key: string;
-  label: string;
-  allowed: boolean;
-}
-
-export interface StaffMember {
+export interface StaffRoleRef {
   id: string;
   name: string;
-  email: string;
-  phone?: string;
-  role: StaffRole;
-  status: "active" | "suspended";
-  permissions: Permission[];
+  experience: "operations" | "intelligence";
+}
+
+/** USR-01 list item: a real user account. */
+export interface StaffUser {
+  id: string;
+  name: string;
+  email: string | null;
+  username: string | null;
+  phone: string | null;
+  role: StaffRoleRef;
+  status: "active" | "inactive";
+  lastActiveAt: string | null;
   createdAt: string;
 }
 
-export interface KpiSummary {
-  todaySales: number;
-  todaySalesChange: number;
-  todayIncome: number;
-  todayIncomeChange: number;
-  todayExpenses: number;
-  todayExpensesChange: number;
-  todayProfit: number;
-  todayProfitChange: number;
+/** ROL-01 entry (only the fields the staff screens use). */
+export interface RoleOption {
+  id: string;
+  name: string;
+  experience: "operations" | "intelligence";
+  status: "active" | "inactive";
+}
+
+export interface CatalogPermission {
+  key: string;
+  label: string;
+  operational: boolean;
+  /** Each entry is a key, or `a|b` meaning any one of them satisfies it. */
+  dependsOn: string[];
+}
+
+/** PRM-01 module group. */
+export interface PermissionModule {
+  key: string;
+  label: string;
+  permissions: CatalogPermission[];
+}
+
+/** USR-08: effective permission keys plus the version needed to save (optimistic locking). */
+export interface UserPermissionsView {
+  role: StaffRoleRef;
+  effective: string[];
+  permissionsVersion: number;
 }
 
 export interface RevenuePoint {
@@ -77,26 +96,6 @@ export interface SalesExpensePoint {
   label: string;
   sales: number;
   expenses: number;
-}
-
-export interface TopProduct {
-  name: string;
-  amount: number;
-}
-
-export interface Insight {
-  tone: "brand" | "danger" | "success";
-  text: string;
-}
-
-export interface DashboardData {
-  greetingName: string;
-  kpis: KpiSummary;
-  recentTransactions: Transaction[];
-  revenueTrend: RevenuePoint[];
-  salesVsExpenses: SalesExpensePoint[];
-  topProducts: TopProduct[];
-  insights: Insight[];
 }
 
 export interface Paginated<T> {

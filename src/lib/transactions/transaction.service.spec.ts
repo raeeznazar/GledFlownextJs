@@ -14,6 +14,7 @@ const h = vi.hoisted(() => ({
   create: vi.fn(),
   first: vi.fn(),
   audit: vi.fn(),
+  assertOpen: vi.fn(),
 }));
 
 vi.mock('@/prisma/db', () => ({
@@ -48,6 +49,7 @@ vi.mock('./mapper', () => ({
   toListItem: (row: unknown) => row,
   toRefundSummary: () => null,
 }));
+vi.mock('../day-closings/guard', () => ({ assertBusinessDayOpen: h.assertOpen }));
 vi.mock('../dashboard/summary-cache', () => ({ invalidateDashboardSummaries: vi.fn() }));
 
 import type { IActor } from '../common/http';
@@ -61,6 +63,8 @@ import {
   listTransactions,
   statusForRefunds,
 } from './transaction.service';
+import { dayClosed } from '../day-closings/errors';
+
 import { toDecimal } from './money';
 
 const USER = 'user-1';
@@ -355,5 +359,63 @@ describe('cancelTransaction', () => {
       expect.objectContaining({ action: 'refund.cancelled' }),
     );
     expect(h.sumActiveRefunds).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('closed business day', () => {
+  const closed = (): void => {
+    h.assertOpen.mockRejectedValue(dayClosed('2026-01-01'));
+  };
+
+  beforeEach(() => {
+    h.assertOpen.mockReset();
+    h.assertOpen.mockResolvedValue(undefined);
+  });
+
+  it('refuses to create a transaction on a closed day', async () => {
+    closed();
+    const input = {
+      type: 'income',
+      categoryId: 'c1',
+      quantity: '1',
+      unitPrice: '10.00',
+      paymentMethodId: PM,
+    } as never;
+    await expect(createTransaction(actor([]), audit, idem, input)).rejects.toMatchObject({
+      status: 409,
+      code: 'DAY_CLOSED',
+    });
+    expect(h.create).not.toHaveBeenCalled();
+  });
+
+  it('refuses to refund onto a closed day', async () => {
+    closed();
+    h.lockById.mockResolvedValue(row());
+    const input = { amount: '5.00', reason: 'damaged', paymentMethodId: PM } as never;
+    await expect(createRefund(actor([]), audit, idem, 'txn-1', input)).rejects.toMatchObject({
+      code: 'DAY_CLOSED',
+    });
+    expect(h.create).not.toHaveBeenCalled();
+  });
+
+  it('refuses a real edit on a closed day but lets a no-op edit through', async () => {
+    h.lockById.mockResolvedValue(row());
+    await editTransaction(actor([]), audit, 'txn-1', { version: 1 } as never);
+    expect(h.assertOpen).not.toHaveBeenCalled();
+    closed();
+    await expect(
+      editTransaction(actor([]), audit, 'txn-1', { version: 1, remarks: 'late fix' } as never),
+    ).rejects.toMatchObject({ code: 'DAY_CLOSED' });
+    expect(h.update).not.toHaveBeenCalled();
+  });
+
+  it('refuses to cancel a transaction on a closed day', async () => {
+    closed();
+    h.first.mockResolvedValue(row());
+    h.lockById.mockResolvedValue(row());
+    await expect(
+      cancelTransaction(actor([]), audit, 'txn-1', { reason: 'mistake', version: 1 } as never),
+    ).rejects.toMatchObject({ code: 'DAY_CLOSED' });
+    expect(h.update).not.toHaveBeenCalled();
   });
 });

@@ -1,0 +1,544 @@
+[
+  {
+    "id": "table.day_closing_payment_method_totals",
+    "label": "Create table \"day_closing_payment_method_totals\"",
+    "summary": "Creates table \"day_closing_payment_method_totals\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "day_closing_payment_method_totals"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"day_closing_payment_method_totals\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"day_closing_payment_method_totals\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"day_closing_payment_method_totals\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"day_closing_payment_method_totals\"",
+        "sql": "CREATE TABLE \"public\".\"day_closing_payment_method_totals\" (\n  \"created_at\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"day_closing_id\" uuid NOT NULL,\n  \"expected_amount\" numeric(14,2) NOT NULL,\n  \"id\" uuid NOT NULL,\n  \"payment_method_id\" uuid NOT NULL,\n  \"payment_method_name\" character varying(60) NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"day_closing_payment_method_totals\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"day_closing_payment_method_totals\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"day_closing_payment_method_totals\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.day_closings",
+    "label": "Create table \"day_closings\"",
+    "summary": "Creates table \"day_closings\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "day_closings"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"day_closings\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"day_closings\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"day_closings\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"day_closings\"",
+        "sql": "CREATE TABLE \"public\".\"day_closings\" (\n  \"actual_cash\" numeric(14,2) NOT NULL,\n  \"business_timezone\" character varying(64) NOT NULL,\n  \"cash_variance\" numeric(14,2) NOT NULL,\n  \"closed_at\" timestamptz(3) NOT NULL,\n  \"closed_by\" uuid NOT NULL,\n  \"closing_date\" date NOT NULL,\n  \"created_at\" timestamptz(3) DEFAULT (now()) NOT NULL,\n  \"expected_cash\" numeric(14,2) NOT NULL,\n  \"id\" uuid NOT NULL,\n  \"status\" text DEFAULT 'closed' NOT NULL,\n  \"updated_at\" timestamptz(3) NOT NULL,\n  \"variance_reason\" text,\n  PRIMARY KEY (\"id\"),\n  CONSTRAINT \"day_closings_actual_cash_non_negative_c0bc8ce9\" CHECK (actual_cash >= 0),\n  CONSTRAINT \"day_closings_status_check_d46bc781\" CHECK (\"status\" IN ('closed')),\n  CONSTRAINT \"day_closings_variance_consistent_9522a66b\" CHECK (cash_variance = actual_cash - expected_cash),\n  CONSTRAINT \"day_closings_variance_needs_reason_a02a126f\" CHECK (cash_variance = 0 OR (variance_reason IS NOT NULL AND length(btrim(variance_reason)) > 0))\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"day_closings\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"day_closings\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"day_closings\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "unique.day_closings.day_closings_closing_date_key",
+    "label": "Add unique constraint on \"day_closings\" (closing_date)",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "unique",
+        "name": "day_closings_closing_date_key",
+        "table": "day_closings"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"day_closings_closing_date_key\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "day_closings_closing_date_key",
+          "public",
+          "\"public\".\"day_closings\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"day_closings_closing_date_key\" on \"day_closings\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add unique constraint \"day_closings_closing_date_key\"",
+        "sql": "ALTER TABLE \"public\".\"day_closings\" ADD CONSTRAINT \"day_closings_closing_date_key\" UNIQUE (\"closing_date\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify unique constraint \"day_closings_closing_date_key\" exists on (closing_date)",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb)) AS \"result\"",
+        "params": [
+          "day_closings_closing_date_key",
+          "public",
+          "\"public\".\"day_closings\"",
+          "u",
+          "[\"closing_date\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.day_closing_payment_method_totals.dcpmt_closing_idx_ec600ec3",
+    "label": "Create index \"dcpmt_closing_idx_ec600ec3\" on \"day_closing_payment_method_totals\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "dcpmt_closing_idx_ec600ec3",
+        "table": "day_closing_payment_method_totals"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"dcpmt_closing_idx_ec600ec3\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"dcpmt_closing_idx_ec600ec3\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"dcpmt_closing_idx_ec600ec3\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"dcpmt_closing_idx_ec600ec3\"",
+        "sql": "CREATE INDEX \"dcpmt_closing_idx_ec600ec3\" ON \"public\".\"day_closing_payment_method_totals\" (\"day_closing_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"dcpmt_closing_idx_ec600ec3\" exists on \"day_closing_payment_method_totals\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"dcpmt_closing_idx_ec600ec3\"",
+          "i",
+          "I",
+          "\"public\".\"day_closing_payment_method_totals\"",
+          "btree",
+          "[\"day_closing_id\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.day_closing_payment_method_totals.dcpmt_closing_method_unique_13d8e689",
+    "label": "Create index \"dcpmt_closing_method_unique_13d8e689\" on \"day_closing_payment_method_totals\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "dcpmt_closing_method_unique_13d8e689",
+        "table": "day_closing_payment_method_totals"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"dcpmt_closing_method_unique_13d8e689\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"dcpmt_closing_method_unique_13d8e689\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"dcpmt_closing_method_unique_13d8e689\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"dcpmt_closing_method_unique_13d8e689\"",
+        "sql": "CREATE UNIQUE INDEX \"dcpmt_closing_method_unique_13d8e689\" ON \"public\".\"day_closing_payment_method_totals\" (\"day_closing_id\", \"payment_method_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"dcpmt_closing_method_unique_13d8e689\" exists on \"day_closing_payment_method_totals\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"dcpmt_closing_method_unique_13d8e689\"",
+          "i",
+          "I",
+          "\"public\".\"day_closing_payment_method_totals\"",
+          "btree",
+          "[\"day_closing_id\",\"payment_method_id\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.day_closing_payment_method_totals.dcpmt_method_idx_fed8aa63",
+    "label": "Create index \"dcpmt_method_idx_fed8aa63\" on \"day_closing_payment_method_totals\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "dcpmt_method_idx_fed8aa63",
+        "table": "day_closing_payment_method_totals"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"dcpmt_method_idx_fed8aa63\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"dcpmt_method_idx_fed8aa63\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"dcpmt_method_idx_fed8aa63\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"dcpmt_method_idx_fed8aa63\"",
+        "sql": "CREATE INDEX \"dcpmt_method_idx_fed8aa63\" ON \"public\".\"day_closing_payment_method_totals\" (\"payment_method_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"dcpmt_method_idx_fed8aa63\" exists on \"day_closing_payment_method_totals\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"dcpmt_method_idx_fed8aa63\"",
+          "i",
+          "I",
+          "\"public\".\"day_closing_payment_method_totals\"",
+          "btree",
+          "[\"payment_method_id\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.day_closings.day_closings_closed_at_idx_15fac1f4",
+    "label": "Create index \"day_closings_closed_at_idx_15fac1f4\" on \"day_closings\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "day_closings_closed_at_idx_15fac1f4",
+        "table": "day_closings"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"day_closings_closed_at_idx_15fac1f4\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"day_closings_closed_at_idx_15fac1f4\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"day_closings_closed_at_idx_15fac1f4\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"day_closings_closed_at_idx_15fac1f4\"",
+        "sql": "CREATE INDEX \"day_closings_closed_at_idx_15fac1f4\" ON \"public\".\"day_closings\" (\"closed_at\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"day_closings_closed_at_idx_15fac1f4\" exists on \"day_closings\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"day_closings_closed_at_idx_15fac1f4\"",
+          "i",
+          "I",
+          "\"public\".\"day_closings\"",
+          "btree",
+          "[\"closed_at\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.day_closings.day_closings_closed_by_idx_e9198667",
+    "label": "Create index \"day_closings_closed_by_idx_e9198667\" on \"day_closings\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "day_closings_closed_by_idx_e9198667",
+        "table": "day_closings"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"day_closings_closed_by_idx_e9198667\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"day_closings_closed_by_idx_e9198667\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"day_closings_closed_by_idx_e9198667\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"day_closings_closed_by_idx_e9198667\"",
+        "sql": "CREATE INDEX \"day_closings_closed_by_idx_e9198667\" ON \"public\".\"day_closings\" (\"closed_by\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"day_closings_closed_by_idx_e9198667\" exists on \"day_closings\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"day_closings_closed_by_idx_e9198667\"",
+          "i",
+          "I",
+          "\"public\".\"day_closings\"",
+          "btree",
+          "[\"closed_by\"]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.day_closing_payment_method_totals.day_closing_payment_method_totals_day_closing_id_fkey",
+    "label": "Add foreign key \"day_closing_payment_method_totals_day_closing_id_fkey\" on \"day_closing_payment_method_totals\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "day_closing_payment_method_totals_day_closing_id_fkey",
+        "table": "day_closing_payment_method_totals"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"day_closing_payment_method_totals_day_closing_id_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "day_closing_payment_method_totals_day_closing_id_fkey",
+          "public",
+          "\"public\".\"day_closing_payment_method_totals\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"day_closing_payment_method_totals_day_closing_id_fkey\" on \"day_closing_payment_method_totals\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"day_closing_payment_method_totals_day_closing_id_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"day_closing_payment_method_totals\"\nADD CONSTRAINT \"day_closing_payment_method_totals_day_closing_id_fkey\"\nFOREIGN KEY (\"day_closing_id\")\nREFERENCES \"public\".\"day_closings\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"day_closing_payment_method_totals_day_closing_id_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "day_closing_payment_method_totals_day_closing_id_fkey",
+          "public",
+          "\"public\".\"day_closing_payment_method_totals\"",
+          "f",
+          "[\"day_closing_id\"]",
+          "\"public\".\"day_closings\"",
+          "[\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.day_closing_payment_method_totals.day_closing_payment_method_totals_payment_method_id_fkey",
+    "label": "Add foreign key \"day_closing_payment_method_totals_payment_method_id_fkey\" on \"day_closing_payment_method_totals\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "day_closing_payment_method_totals_payment_method_id_fkey",
+        "table": "day_closing_payment_method_totals"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"day_closing_payment_method_totals_payment_method_id_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "day_closing_payment_method_totals_payment_method_id_fkey",
+          "public",
+          "\"public\".\"day_closing_payment_method_totals\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"day_closing_payment_method_totals_payment_method_id_fkey\" on \"day_closing_payment_method_totals\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"day_closing_payment_method_totals_payment_method_id_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"day_closing_payment_method_totals\"\nADD CONSTRAINT \"day_closing_payment_method_totals_payment_method_id_fkey\"\nFOREIGN KEY (\"payment_method_id\")\nREFERENCES \"public\".\"payment_methods\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"day_closing_payment_method_totals_payment_method_id_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "day_closing_payment_method_totals_payment_method_id_fkey",
+          "public",
+          "\"public\".\"day_closing_payment_method_totals\"",
+          "f",
+          "[\"payment_method_id\"]",
+          "\"public\".\"payment_methods\"",
+          "[\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.day_closings.day_closings_closed_by_fkey",
+    "label": "Add foreign key \"day_closings_closed_by_fkey\" on \"day_closings\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "day_closings_closed_by_fkey",
+        "table": "day_closings"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"day_closings_closed_by_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "day_closings_closed_by_fkey",
+          "public",
+          "\"public\".\"day_closings\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"day_closings_closed_by_fkey\" on \"day_closings\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"day_closings_closed_by_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"day_closings\"\nADD CONSTRAINT \"day_closings_closed_by_fkey\"\nFOREIGN KEY (\"closed_by\")\nREFERENCES \"public\".\"users\" (\"id\")\nON DELETE RESTRICT"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"day_closings_closed_by_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "day_closings_closed_by_fkey",
+          "public",
+          "\"public\".\"day_closings\"",
+          "f",
+          "[\"closed_by\"]",
+          "\"public\".\"users\"",
+          "[\"id\"]",
+          "r",
+          "a"
+        ]
+      }
+    ]
+  }
+]

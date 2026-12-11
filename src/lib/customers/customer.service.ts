@@ -4,6 +4,7 @@ import type { IAuditContext, IFieldChange } from '../common/audit.service';
 import { EntityStatus, StatusFilter, type TEntityStatus } from '../common/constants';
 import type { IActor } from '../common/http';
 import { SortOrder, paginate, type IPageMeta } from '../common/pagination';
+import { invalidatingSummaries } from '../dashboard/summary-cache';
 import { loadUserRefs } from '../users/user-refs';
 
 import { auditChange, recordCustomerAudit } from './audit';
@@ -158,7 +159,7 @@ export async function getCustomer(
 }
 
 /** CUS-04 */
-export async function updateCustomer(
+async function updateCustomerCommitted(
   actor: TActorTz,
   audit: IAuditContext,
   customerId: string,
@@ -261,3 +262,5 @@ export const reactivateCustomer = (
   audit: IAuditContext,
   customerId: string,
 ): Promise<ICustomerDetailDto> => setStatus(actor, audit, customerId, EntityStatus.Active);
+
+export const updateCustomer = invalidatingSummaries(updateCustomerCommitted);

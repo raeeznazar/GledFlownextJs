@@ -1,116 +1,132 @@
-"use client";
+'use client';
 
-import { PageHeader } from "@/components/layout/PageHeader";
-import { Badge } from "@/components/ui/Badge";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
-import { Skeleton } from "@/components/ui/Skeleton";
-import { SalesVsExpensesChart } from "@/components/features/dashboard/SalesVsExpensesChart";
-import { useAnalyticsOverview } from "@/hooks/use-analytics";
-import { formatCurrency } from "@/lib/utils";
+import { PageHeader } from '@/components/layout/PageHeader';
+import { Badge } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/Card';
+import { Skeleton } from '@/components/ui/Skeleton';
+import {
+  marginPointChange,
+  toAmount,
+  toSalesExpensePoints,
+} from '@/components/features/analytics/analytics-view';
+import {
+  BusinessInsightsWidget,
+  TopProductsWidget,
+} from '@/components/features/dashboard/DashboardWidgets';
+import { SalesVsExpensesChart } from '@/components/features/dashboard/SalesVsExpensesChart';
+import { useAnalyticsSummary, useMonthlyTrend } from '@/hooks/use-analytics';
+import { formatCurrency } from '@/lib/utils';
 
-function ChangeBadge({ value, suffix = "%" }: { value: number; suffix?: string }) {
+/** Change versus the previous period; nothing is shown when there is no baseline. */
+function ChangeBadge({ value, suffix = '%' }: { value: number | null; suffix?: string }) {
+  if (value === null) {
+    return null;
+  }
   const up = value >= 0;
   return (
-    <Badge tone={up ? "success" : "danger"}>
-      {up ? "↑" : "↓"} {Math.abs(value)}
+    <Badge tone={up ? 'success' : 'danger'}>
+      {up ? '↑' : '↓'} {Math.abs(value)}
       {suffix}
     </Badge>
   );
 }
 
-export default function AnalyticsOverviewPage() {
-  const { data, isLoading } = useAnalyticsOverview();
-
-  if (isLoading || !data) {
-    return (
-      <div className="flex flex-col gap-6">
-        <Skeleton className="h-10 w-72" />
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
-          {Array.from({ length: 4 }).map((_, i) => (
-            <Skeleton key={i} className="h-24 w-full" />
-          ))}
+function StatCard({
+  label,
+  value,
+  change,
+  suffix,
+}: {
+  label: string;
+  value: string;
+  change: number | null;
+  suffix?: string;
+}) {
+  return (
+    <Card>
+      <CardContent className="flex flex-col gap-2 p-5">
+        <p className="text-body-sm font-medium text-ink-muted">{label}</p>
+        <div className="flex items-baseline justify-between">
+          <p className="text-h2 text-ink">{value}</p>
+          <ChangeBadge value={change} suffix={suffix} />
         </div>
-        <Skeleton className="h-64 w-full" />
-      </div>
-    );
-  }
+      </CardContent>
+    </Card>
+  );
+}
 
-  const trend = data.monthlyTrend;
-  const last = trend[trend.length - 1];
-  const prev = trend[trend.length - 2] ?? last;
-  const pct = (curr: number, prior: number) =>
-    prior ? Math.round(((curr - prior) / prior) * 100) : 0;
-
-  const revenueChange = pct(last.income, prev.income);
-  const expenseChange = pct(last.expense, prev.expense);
-  const profit = data.netProfit;
-  const prevProfit = prev.income - prev.expense;
-  const profitChange = pct(profit, prevProfit);
-  const prevMargin = prev.income ? Math.round(((prev.income - prev.expense) / prev.income) * 100) : 0;
-  const marginChange = data.margin - prevMargin;
-
-  const topProducts = data.byCategory
-    .filter((c) => c.type === "income")
-    .slice(0, 3);
-  const topCategory = topProducts[0];
+export default function AnalyticsOverviewPage() {
+  const summary = useAnalyticsSummary();
+  const trend = useMonthlyTrend();
+  const metrics = summary.data?.metrics;
 
   return (
     <>
       <PageHeader
         title="Analytics"
-        description="Live printing operations profitability and product data insights."
+        description="Profitability for this month compared with the previous period."
       />
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card>
-          <CardContent className="flex flex-col gap-2 p-5">
-            <p className="text-body-sm font-medium text-ink-muted">Revenue</p>
-            <div className="flex items-baseline justify-between">
-              <p className="text-h2 text-ink">{formatCurrency(data.totalIncome)}</p>
-              <ChangeBadge value={revenueChange} />
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="flex flex-col gap-2 p-5">
-            <p className="text-body-sm font-medium text-ink-muted">Expenses</p>
-            <div className="flex items-baseline justify-between">
-              <p className="text-h2 text-ink">{formatCurrency(data.totalExpense)}</p>
-              <ChangeBadge value={expenseChange} />
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="flex flex-col gap-2 p-5">
-            <p className="text-body-sm font-medium text-ink-muted">Profit</p>
-            <div className="flex items-baseline justify-between">
-              <p className="text-h2 text-ink">{formatCurrency(profit)}</p>
-              <ChangeBadge value={profitChange} />
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="flex flex-col gap-2 p-5">
-            <p className="text-body-sm font-medium text-ink-muted">Margin</p>
-            <div className="flex items-baseline justify-between">
-              <p className="text-h2 text-ink">{data.margin}%</p>
-              <ChangeBadge value={marginChange} suffix="pts" />
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+      {summary.isError ? (
+        <div role="alert" className="flex flex-col items-start gap-2">
+          <p className="text-body-sm text-ink-muted">Analytics could not be loaded.</p>
+          <Button size="sm" variant="outline" onClick={() => summary.refetch()}>
+            Retry
+          </Button>
+        </div>
+      ) : summary.isLoading || !metrics ? (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {Array.from({ length: 4 }).map((_, i) => (
+            <Skeleton key={i} className="h-24 w-full" />
+          ))}
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <StatCard
+            label="Revenue"
+            value={formatCurrency(toAmount(metrics.grossRevenue?.value))}
+            change={metrics.grossRevenue?.changePct ?? null}
+          />
+          <StatCard
+            label="Expenses"
+            value={formatCurrency(toAmount(metrics.expenses?.value))}
+            change={metrics.expenses?.changePct ?? null}
+          />
+          <StatCard
+            label="Profit"
+            value={formatCurrency(toAmount(metrics.profit?.value))}
+            change={metrics.profit?.changePct ?? null}
+          />
+          <StatCard
+            label="Margin"
+            value={
+              metrics.margin?.value === null || !metrics.margin ? '—' : `${metrics.margin.value}%`
+            }
+            change={marginPointChange(metrics.margin)}
+            suffix="pts"
+          />
+        </div>
+      )}
 
       <Card>
         <CardHeader className="flex-col items-start gap-1">
           <CardTitle>Revenue vs Expenses</CardTitle>
-          <p className="text-body-sm text-ink-muted">
-            Monthly totals for income versus expense categories over the last six months.
-          </p>
+          <p className="text-body-sm text-ink-muted">Monthly totals for this year.</p>
         </CardHeader>
         <CardContent className="flex flex-col gap-6">
-          <SalesVsExpensesChart
-            data={trend.map((t) => ({ label: t.label, sales: t.income, expenses: t.expense }))}
-          />
+          {trend.isError ? (
+            <div role="alert" className="flex flex-col items-start gap-2">
+              <p className="text-body-sm text-ink-muted">This chart could not be loaded.</p>
+              <Button size="sm" variant="outline" onClick={() => trend.refetch()}>
+                Retry
+              </Button>
+            </div>
+          ) : trend.isLoading || !trend.data ? (
+            <Skeleton className="h-[110px] w-full" />
+          ) : (
+            <SalesVsExpensesChart data={toSalesExpensePoints(trend.data.buckets)} />
+          )}
           <div className="flex items-center gap-4">
             <div className="flex items-center gap-1.5">
               <span className="size-2.5 rounded-[var(--radius-sm)] bg-brand" />
@@ -125,44 +141,8 @@ export default function AnalyticsOverviewPage() {
       </Card>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>Top Products</CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-3">
-            {topProducts.map((p) => (
-              <div key={p.name} className="flex items-center justify-between text-body-sm">
-                <span className="text-ink">{p.name}</span>
-                <span className="font-semibold text-ink">{formatCurrency(p.total)}</span>
-              </div>
-            ))}
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>Business Insights</CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-4">
-            <div className="flex gap-3">
-              <span className="mt-1.5 size-2 shrink-0 rounded-full bg-brand" />
-              <p className="text-body-sm leading-relaxed text-ink-muted">
-                Revenue {revenueChange >= 0 ? "increased" : "decreased"}{" "}
-                <span className="font-semibold text-ink">{Math.abs(revenueChange)}%</span>{" "}
-                compared with last month.
-              </p>
-            </div>
-            {topCategory && (
-              <div className="flex gap-3">
-                <span className="mt-1.5 size-2 shrink-0 rounded-full bg-success" />
-                <p className="text-body-sm leading-relaxed text-ink-muted">
-                  <span className="font-semibold text-ink">{topCategory.name}</span> is your
-                  highest-earning category this period, bringing in{" "}
-                  {formatCurrency(topCategory.total)}.
-                </p>
-              </div>
-            )}
-          </CardContent>
-        </Card>
+        <TopProductsWidget />
+        <BusinessInsightsWidget />
       </div>
     </>
   );

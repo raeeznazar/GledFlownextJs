@@ -1,0 +1,406 @@
+[
+  {
+    "id": "extension.pg_trgm",
+    "label": "Create extension \"pg_trgm\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "objectType": "dependency",
+        "name": "pg_trgm"
+      }
+    },
+    "precheck": [
+      {
+        "description": "verify extension \"pg_trgm\" is not installed",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_extension\" WHERE \"extname\" = $1) AS \"result\"",
+        "params": [
+          "pg_trgm"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "extension \"pg_trgm\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create extension \"pg_trgm\"",
+        "sql": "CREATE EXTENSION IF NOT EXISTS \"pg_trgm\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "confirm extension \"pg_trgm\" is installed",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_extension\" WHERE \"extname\" = $1) AS \"result\"",
+        "params": [
+          "pg_trgm"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "extension \"pg_trgm\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "index.customers.idx_customers_phone_trgm",
+    "label": "Create GIN trigram index \"idx_customers_phone_trgm\" on \"customers\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "idx_customers_phone_trgm",
+        "table": "customers"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"idx_customers_phone_trgm\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"idx_customers_phone_trgm\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"idx_customers_phone_trgm\"",
+        "sql": "CREATE INDEX \"idx_customers_phone_trgm\" ON \"public\".\"customers\" USING GIN (\"phone\" gin_trgm_ops)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"idx_customers_phone_trgm\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"idx_customers_phone_trgm\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.customers.idx_customers_email_trgm",
+    "label": "Create GIN trigram index \"idx_customers_email_trgm\" on \"customers\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "idx_customers_email_trgm",
+        "table": "customers"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"idx_customers_email_trgm\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"idx_customers_email_trgm\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"idx_customers_email_trgm\"",
+        "sql": "CREATE INDEX \"idx_customers_email_trgm\" ON \"public\".\"customers\" USING GIN (\"email\" gin_trgm_ops)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"idx_customers_email_trgm\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"idx_customers_email_trgm\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.items.idx_items_name_trgm",
+    "label": "Create GIN trigram index \"idx_items_name_trgm\" on \"items\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "idx_items_name_trgm",
+        "table": "items"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"idx_items_name_trgm\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"idx_items_name_trgm\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"idx_items_name_trgm\"",
+        "sql": "CREATE INDEX \"idx_items_name_trgm\" ON \"public\".\"items\" USING GIN (\"name\" gin_trgm_ops)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"idx_items_name_trgm\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"idx_items_name_trgm\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.users.idx_users_name_trgm",
+    "label": "Create GIN trigram index \"idx_users_name_trgm\" on \"users\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "idx_users_name_trgm",
+        "table": "users"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"idx_users_name_trgm\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"idx_users_name_trgm\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"idx_users_name_trgm\"",
+        "sql": "CREATE INDEX \"idx_users_name_trgm\" ON \"public\".\"users\" USING GIN (\"name\" gin_trgm_ops)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"idx_users_name_trgm\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"idx_users_name_trgm\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.users.idx_users_username_trgm",
+    "label": "Create GIN trigram index \"idx_users_username_trgm\" on \"users\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "idx_users_username_trgm",
+        "table": "users"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"idx_users_username_trgm\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"idx_users_username_trgm\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"idx_users_username_trgm\"",
+        "sql": "CREATE INDEX \"idx_users_username_trgm\" ON \"public\".\"users\" USING GIN (\"username\" gin_trgm_ops)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"idx_users_username_trgm\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"idx_users_username_trgm\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.users.idx_users_email_trgm",
+    "label": "Create GIN trigram index \"idx_users_email_trgm\" on \"users\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "idx_users_email_trgm",
+        "table": "users"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"idx_users_email_trgm\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"idx_users_email_trgm\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"idx_users_email_trgm\"",
+        "sql": "CREATE INDEX \"idx_users_email_trgm\" ON \"public\".\"users\" USING GIN (\"email\" gin_trgm_ops)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"idx_users_email_trgm\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"idx_users_email_trgm\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.users.idx_users_phone_trgm",
+    "label": "Create GIN trigram index \"idx_users_phone_trgm\" on \"users\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "idx_users_phone_trgm",
+        "table": "users"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"idx_users_phone_trgm\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"idx_users_phone_trgm\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"idx_users_phone_trgm\"",
+        "sql": "CREATE INDEX \"idx_users_phone_trgm\" ON \"public\".\"users\" USING GIN (\"phone\" gin_trgm_ops)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"idx_users_phone_trgm\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"idx_users_phone_trgm\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.transactions.idx_transactions_reference_no_trgm",
+    "label": "Create GIN trigram index \"idx_transactions_reference_no_trgm\" on \"transactions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "idx_transactions_reference_no_trgm",
+        "table": "transactions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"idx_transactions_reference_no_trgm\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"idx_transactions_reference_no_trgm\""
+        ]
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"idx_transactions_reference_no_trgm\"",
+        "sql": "CREATE INDEX \"idx_transactions_reference_no_trgm\" ON \"public\".\"transactions\" USING GIN (\"reference_no\" gin_trgm_ops)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"idx_transactions_reference_no_trgm\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"idx_transactions_reference_no_trgm\""
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.transactions.idx_transactions_total",
+    "label": "Create index \"idx_transactions_total\" on \"transactions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "idx_transactions_total",
+        "table": "transactions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"idx_transactions_total\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"idx_transactions_total\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"idx_transactions_total\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"idx_transactions_total\"",
+        "sql": "CREATE INDEX \"idx_transactions_total\" ON \"public\".\"transactions\" (\"total\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"idx_transactions_total\" exists on \"transactions\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"idx_transactions_total\"",
+          "i",
+          "I",
+          "\"public\".\"transactions\"",
+          "btree",
+          "[\"total\"]"
+        ]
+      }
+    ]
+  }
+]

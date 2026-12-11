@@ -5,14 +5,13 @@ import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Eye, EyeOff, ShieldCheck } from "lucide-react";
+import Image from "next/image";
+import { Eye, EyeOff } from "lucide-react";
 import { Input } from "@/components/ui/Input";
 import { Checkbox } from "@/components/ui/Checkbox";
 import { Button } from "@/components/ui/Button";
-import { Badge } from "@/components/ui/Badge";
 import { Label } from "@/components/ui/Label";
-import { Logo } from "@/components/layout/Logo";
-import { BrandMark } from "@/components/layout/BrandMark";
+import { LoginSlider } from "@/components/auth/LoginSlider";
 import { useToast } from "@/components/ui/toast";
 import { useAuthStore } from "@/stores/auth-store";
 import { api } from "@/services/api/axios";
@@ -45,7 +44,7 @@ export default function LoginPage() {
     formState: { errors },
   } = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
-    defaultValues: { email: "raeez@gledflow.app", password: "", remember: true },
+    defaultValues: { email: "", password: "", remember: true },
   });
 
   const onSubmit = async (values: LoginFormValues) => {
@@ -71,99 +70,102 @@ export default function LoginPage() {
 
   return (
     <div className="flex min-h-screen w-full bg-surface-0">
-      {/* Branded left panel */}
-      <div className="relative hidden flex-1 flex-col items-center justify-center gap-10 overflow-hidden bg-brand-ink-panel p-10 lg:flex xl:p-20">
-        <div
-          aria-hidden
-          className="pointer-events-none absolute -left-24 -top-24 size-[400px] rounded-full opacity-40 blur-3xl"
-          style={{
-            background:
-              "radial-gradient(circle, rgba(37,84,224,0.55) 0%, rgba(37,84,224,0) 70%)",
-          }}
-        />
-        <div className="relative z-10 flex w-[380px] flex-col items-center gap-6 rounded-2xl bg-white p-8 shadow-[0_12px_32px_rgba(0,0,0,0.25)]">
-          <BrandMark size={88} className="shrink-0" />
-          <div className="flex flex-col items-center gap-2 text-center">
-            <div className="flex items-center gap-2">
-              <span className="text-h3 text-brand-ink-panel">Gled Flow</span>
-              <Badge tone="brand">v1</Badge>
-            </div>
-            <p className="text-body text-ink-muted">
-              Intelligent business operations, unified in flow.
-            </p>
-          </div>
-        </div>
-        <div className="relative z-10 flex items-center gap-2 text-body-sm font-medium uppercase tracking-wide text-white/50">
-          <ShieldCheck className="size-4" />
-          Enterprise security guaranteed
+      {/* Form panel */}
+      <div className="flex min-h-screen w-full flex-1 justify-center px-6 py-8 sm:px-12">
+        <div className="flex w-full max-w-[400px] flex-col">
+          <main className="flex flex-1 items-center py-10">
+            <form
+              onSubmit={handleSubmit(onSubmit)}
+              noValidate
+              className="flex w-full flex-col gap-8"
+            >
+              <div className="flex flex-col gap-2">
+                <Image
+                  src="/login/sthiratha-logo.png"
+                  alt="Sthiratha"
+                  width={1200}
+                  height={530}
+                  priority
+                  className="h-20 w-auto self-center dark:rounded-md dark:bg-white dark:px-2"
+                />
+                <h1 className="text-[34px] font-bold leading-[42px] tracking-tight text-ink">
+                  Sign in to GledFlow
+                </h1>
+              </div>
+
+              <div className="flex flex-col gap-5">
+                <div className="flex flex-col gap-2">
+                  <Label htmlFor="email">Email address</Label>
+                  <Input
+                    id="email"
+                    type="email"
+                    autoComplete="username"
+                    placeholder="you@yourbusiness.com"
+                    className="h-12 rounded-xl bg-surface-100/60 px-4"
+                    error={errors.email?.message}
+                    {...register("email")}
+                  />
+                </div>
+
+                <div className="flex flex-col gap-2">
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="password">Password</Label>
+                    <button
+                      type="button"
+                      className="text-body-sm font-medium text-brand hover:underline"
+                    >
+                      Forgot password?
+                    </button>
+                  </div>
+                  <Input
+                    id="password"
+                    type={showPassword ? "text" : "password"}
+                    autoComplete="current-password"
+                    placeholder="Enter your password"
+                    className="h-12 rounded-xl bg-surface-100/60 px-4"
+                    error={errors.password?.message}
+                    rightIcon={
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword((s) => !s)}
+                        aria-label={showPassword ? "Hide password" : "Show password"}
+                        className="pointer-events-auto flex items-center rounded-[var(--radius-sm)] text-ink-muted hover:text-ink"
+                      >
+                        {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                      </button>
+                    }
+                    {...register("password")}
+                  />
+                </div>
+
+                <Checkbox label="Keep me signed in" {...register("remember")} />
+              </div>
+
+              <div className="flex flex-col gap-5">
+                <Button
+                  type="submit"
+                  size="lg"
+                  loading={submitting}
+                  className="h-12 w-full justify-center rounded-xl text-[15px] shadow-sm hover:-translate-y-0.5 hover:shadow-md active:translate-y-0 active:shadow-sm"
+                >
+                  Sign in to GledFlow
+                </Button>
+
+                <p className="text-center text-body-sm text-ink-muted">
+                  {"Don't have an account? "}
+                  <span className="font-semibold text-ink">Contact your admin</span>
+                </p>
+              </div>
+            </form>
+          </main>
+
+          <footer className="text-caption text-ink-faint">GledFlow Software by Sthiratha</footer>
         </div>
       </div>
 
-      {/* Form panel */}
-      <div className="flex w-full flex-1 flex-col items-center justify-center p-8 sm:p-12 lg:w-[640px] lg:flex-none">
-        <form onSubmit={handleSubmit(onSubmit)} className="flex w-full max-w-[400px] flex-col gap-8">
-          <div className="flex flex-col gap-2 lg:hidden">
-            <Logo />
-          </div>
-          <div className="flex flex-col gap-2">
-            <h1 className="text-display text-ink">Welcome back</h1>
-            <p className="text-body text-ink-muted">Sign in to Gled Flow</p>
-          </div>
-
-          <div className="flex flex-col gap-5">
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="email">Email or username</Label>
-              <Input
-                id="email"
-                type="email"
-                placeholder="Enter your email or username"
-                error={errors.email?.message}
-                {...register("email")}
-              />
-            </div>
-
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="password">Password</Label>
-              <Input
-                id="password"
-                type={showPassword ? "text" : "password"}
-                placeholder="••••••••"
-                error={errors.password?.message}
-                rightIcon={
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((s) => !s)}
-                    aria-label={showPassword ? "Hide password" : "Show password"}
-                    className="pointer-events-auto flex items-center gap-1 rounded-[var(--radius-sm)] text-caption font-medium text-ink-muted hover:text-ink"
-                  >
-                    {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-                  </button>
-                }
-                {...register("password")}
-              />
-            </div>
-          </div>
-
-          <div className="flex items-center justify-between">
-            <Checkbox label="Remember me" {...register("remember")} />
-            <button type="button" className="text-body-sm font-medium text-brand hover:underline">
-              Forgot password?
-            </button>
-          </div>
-
-          <Button type="submit" size="lg" loading={submitting} className="w-full">
-            Login
-          </Button>
-
-          <p className="text-center text-body-sm text-ink-muted">
-            {"Don't have an account? "}
-            <span className="font-semibold text-brand">Contact your admin</span>
-          </p>
-
-          <p className="text-center text-caption text-ink-faint">
-            Demo: any seeded email (e.g. raeez@gledflow.app) + any 6+ character password.
-          </p>
-        </form>
+      {/* Image slider panel */}
+      <div className="hidden w-[48%] max-w-[780px] shrink-0 p-4 lg:block">
+        <LoginSlider />
       </div>
     </div>
   );

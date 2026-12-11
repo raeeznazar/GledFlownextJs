@@ -42,3 +42,7 @@ next-env.d.ts
 node_modules/
 dist/
 .env
+
+# design-taste-frontend skill
+.claude/skills/design-taste-frontend
+.agents/skills/design-taste-frontend/

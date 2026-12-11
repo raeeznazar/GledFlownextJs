@@ -1,95 +1,125 @@
-"use client";
+'use client';
 
-import { useState } from "react";
-import { Drawer } from "@/components/ui/Drawer";
-import { Button } from "@/components/ui/Button";
-import { Avatar } from "@/components/ui/Avatar";
-import { Checkbox } from "@/components/ui/Checkbox";
-import { useUpdateStaffMember } from "@/hooks/use-staff";
-import type { Permission, StaffMember } from "@/types";
-
-const GROUPS: { title: string; keys: string[] }[] = [
-  { title: "Transactions", keys: ["transactions.view", "transactions.manage"] },
-  { title: "Customers", keys: ["customers.manage"] },
-  { title: "Categories", keys: ["categories.manage"] },
-  { title: "Analytics & Reports", keys: ["analytics.view"] },
-  { title: "Staff & Access", keys: ["staff.manage"] },
-  { title: "Settings", keys: ["settings.manage"] },
-];
+import { useState } from 'react';
+import { Drawer } from '@/components/ui/Drawer';
+import { Button } from '@/components/ui/Button';
+import { Avatar } from '@/components/ui/Avatar';
+import { Checkbox } from '@/components/ui/Checkbox';
+import { Skeleton } from '@/components/ui/Skeleton';
+import {
+  usePermissionCatalog,
+  useSaveUserPermissions,
+  useUserPermissions,
+} from '@/hooks/use-staff';
+import type { PermissionModule, StaffUser, UserPermissionsView } from '@/types';
+import { isPermissionLocked, togglePermission } from './permission-selection';
 
 interface PermissionsDrawerProps {
-  member: StaffMember | null;
+  member: StaffUser | null;
   onClose: () => void;
 }
 
 /** Remounts the body per member so its state starts from that member's permissions. */
 export function PermissionsDrawer({ member, onClose }: PermissionsDrawerProps) {
-  return <PermissionsDrawerBody key={member?.id ?? "none"} member={member} onClose={onClose} />;
+  return <PermissionsDrawerBody key={member?.id ?? 'none'} member={member} onClose={onClose} />;
 }
 
 function PermissionsDrawerBody({ member, onClose }: PermissionsDrawerProps) {
-  const [permissions, setPermissions] = useState<Permission[]>(member?.permissions ?? []);
-  const updateStaff = useUpdateStaffMember();
-
-  const toggle = (key: string) => {
-    setPermissions((prev) =>
-      prev.map((p) => (p.key === key ? { ...p, allowed: !p.allowed } : p))
-    );
-  };
-
-  const handleSave = () => {
-    if (!member) return;
-    updateStaff.mutate({ id: member.id, input: { permissions } }, { onSuccess: onClose });
-  };
+  const catalogQuery = usePermissionCatalog();
+  const permissionsQuery = useUserPermissions(member?.id);
+  const isLoading = catalogQuery.isLoading || permissionsQuery.isLoading;
+  const isError = catalogQuery.isError || permissionsQuery.isError;
 
   return (
     <Drawer
       open={Boolean(member)}
       onClose={onClose}
-      title={member ? `Permissions — ${member.name}` : "Permissions"}
-      footer={
-        <>
-          <Button variant="outline" className="flex-1" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button className="flex-1" loading={updateStaff.isPending} onClick={handleSave}>
-            Save Permissions
-          </Button>
-        </>
-      }
+      title={member ? `Permissions — ${member.name}` : 'Permissions'}
     >
-      {member && (
-        <div className="flex flex-col gap-5">
-          <div className="flex items-center gap-3 border-b border-border pb-5">
-            <Avatar name={member.name} />
-            <div className="flex flex-col">
-              <p className="text-body-sm font-semibold text-ink">{member.name}</p>
-              <p className="text-caption capitalize text-ink-muted">{member.role}</p>
-            </div>
-          </div>
-          <p className="text-body-sm leading-relaxed text-ink-muted">
-            Permissions control which menus and actions {member.name.split(" ")[0]} sees — a
-            hidden item is not just disabled, it is absent from their app entirely.
-          </p>
-          {GROUPS.map((group) => (
-            <div key={group.title} className="flex flex-col gap-3 border-b border-border pb-5">
-              <p className="text-body-sm font-semibold text-ink">{group.title}</p>
-              <div className="flex flex-col gap-2.5">
-                {permissions
-                  .filter((p) => group.keys.includes(p.key))
-                  .map((p) => (
-                    <Checkbox
-                      key={p.key}
-                      checked={p.allowed}
-                      onChange={() => toggle(p.key)}
-                      label={p.label}
-                    />
-                  ))}
-              </div>
-            </div>
-          ))}
+      {member && isLoading && <Skeleton className="h-[240px] w-full" />}
+      {member && isError && (
+        <div role="alert" className="flex flex-col items-start gap-2">
+          <p className="text-body-sm text-ink-muted">Permissions could not be loaded.</p>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              void catalogQuery.refetch();
+              void permissionsQuery.refetch();
+            }}
+          >
+            Retry
+          </Button>
         </div>
       )}
+      {member && catalogQuery.data && permissionsQuery.data && (
+        <PermissionsEditor
+          member={member}
+          modules={catalogQuery.data}
+          view={permissionsQuery.data}
+          onClose={onClose}
+        />
+      )}
     </Drawer>
+  );
+}
+
+interface PermissionsEditorProps {
+  member: StaffUser;
+  modules: PermissionModule[];
+  view: UserPermissionsView;
+  onClose: () => void;
+}
+
+function PermissionsEditor({ member, modules, view, onClose }: PermissionsEditorProps) {
+  const [selected, setSelected] = useState<string[]>(view.effective);
+  const save = useSaveUserPermissions();
+
+  const handleSave = () =>
+    save.mutate(
+      { id: member.id, permissions: selected, permissionsVersion: view.permissionsVersion },
+      { onSuccess: onClose },
+    );
+
+  return (
+    <div className="flex flex-col gap-5">
+      <div className="flex items-center gap-3 border-b border-border pb-5">
+        <Avatar name={member.name} />
+        <div className="flex flex-col">
+          <p className="text-body-sm font-semibold text-ink">{member.name}</p>
+          <p className="text-caption text-ink-muted">{view.role.name}</p>
+        </div>
+      </div>
+      <p className="text-body-sm leading-relaxed text-ink-muted">
+        Permissions control which menus and actions {member.name.split(' ')[0]} sees — a hidden item
+        is not just disabled, it is absent from their app entirely.
+      </p>
+      {modules.map(module => (
+        <div key={module.key} className="flex flex-col gap-3 border-b border-border pb-5">
+          <p className="text-body-sm font-semibold text-ink">{module.label}</p>
+          <div className="flex flex-col gap-2.5">
+            {module.permissions.map(permission => (
+              <Checkbox
+                key={permission.key}
+                checked={selected.includes(permission.key)}
+                disabled={isPermissionLocked(permission, view.role.experience)}
+                onChange={() =>
+                  setSelected(current => togglePermission(current, permission.key, modules))
+                }
+                label={permission.label}
+              />
+            ))}
+          </div>
+        </div>
+      ))}
+      <div className="flex gap-3">
+        <Button variant="outline" className="flex-1" onClick={onClose}>
+          Cancel
+        </Button>
+        <Button className="flex-1" loading={save.isPending} onClick={handleSave}>
+          Save Permissions
+        </Button>
+      </div>
+    </div>
   );
 }
