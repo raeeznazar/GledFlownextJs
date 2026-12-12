@@ -20,9 +20,11 @@ export interface DropdownProps {
   trigger: ReactNode;
   items: DropdownItem[];
   align?: "left" | "right";
+  /** Accessible name for the trigger when it shows only an avatar or icon. */
+  label?: string;
 }
 
-export function Dropdown({ trigger, items, align = "right" }: DropdownProps) {
+export function Dropdown({ trigger, items, align = "right", label }: DropdownProps) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
 
@@ -31,13 +33,20 @@ export function Dropdown({ trigger, items, align = "right" }: DropdownProps) {
     const onClick = (e: MouseEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
     };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
     document.addEventListener("mousedown", onClick);
-    return () => document.removeEventListener("mousedown", onClick);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onClick);
+      document.removeEventListener("keydown", onKey);
+    };
   }, [open]);
 
   return (
     <div ref={ref} className="relative inline-block">
-      <button type="button" onClick={() => setOpen((o) => !o)} aria-haspopup="menu" aria-expanded={open}>
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-haspopup="menu" aria-expanded={open} aria-label={label} className="rounded-full">
         {trigger}
       </button>
       {open && (

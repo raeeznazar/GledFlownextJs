@@ -45,14 +45,13 @@ export function Modal({ open, onClose, title, description, children, footer, siz
       aria-labelledby={title ? "modal-title" : undefined}
     >
       <div
-        className="absolute inset-0 bg-surface-inverse"
-        style={{ opacity: "var(--opacity-overlay)" }}
+        className="absolute inset-0 bg-slate-950/50 backdrop-blur-[2px]"
         onClick={onClose}
         aria-hidden
       />
       <div
         className={cn(
-          "relative w-full rounded-[var(--radius-lg)] bg-card shadow-md animate-in",
+          "relative max-h-[calc(100dvh-2rem)] w-full overflow-y-auto rounded-[var(--radius-lg)] bg-card shadow-md animate-in",
           sizeClasses[size]
         )}
       >

@@ -48,7 +48,9 @@ src/lib/<domain>/       schemas.ts (Zod) -> <domain>.service.ts -> repository.ts
                         constants.ts (as-const enums, error codes, permissions), errors.ts
 src/lib/common/         http (handleRoute, success, failure), errors (ApiError), validation,
                         pagination, config (env tunables), audit, db-helpers
-src/lib/auth/           jwt, password (argon2), require-auth, require-permission, rate-limit
+src/proxy.ts            page pre-filter: no refresh_token cookie -> /login?next=... (presence only, not validated)
+src/lib/auth/           jwt, password (argon2), require-auth, require-permission, rate-limit,
+                        safe-next-path (open-redirect-safe `next`)
 src/prisma/             contract.prisma (source of truth), db.ts, seed*.ts, sql/
 src/components, hooks, services, stores   React UI: TanStack Query hooks -> axios services
 migrations/             generated migrations; never hand-edit one that has been merged

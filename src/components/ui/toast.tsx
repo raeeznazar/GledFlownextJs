@@ -10,6 +10,7 @@ import {
 import { createPortal } from "react-dom";
 import { CheckCircle2, AlertTriangle, XCircle, Info, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useHydrated } from "@/hooks/use-hydrated";
 
 type ToastTone = "success" | "warning" | "danger" | "info";
 
@@ -35,6 +36,7 @@ const toneConfig: Record<ToastTone, { icon: typeof Info; className: string }> = 
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
+  const hydrated = useHydrated();
 
   const show = useCallback((toast: Omit<ToastItem, "id">) => {
     const id = Date.now() + Math.random();
@@ -49,9 +51,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={{ show }}>
       {children}
-      {typeof document !== "undefined" &&
+      {hydrated &&
         createPortal(
-          <div className="fixed bottom-4 right-4 z-[100] flex flex-col gap-2 w-[340px]">
+          <div className="fixed bottom-4 right-4 z-[100] flex w-[min(340px,calc(100vw-2rem))] flex-col gap-2">
             {toasts.map((toast) => {
               const { icon: Icon, className } = toneConfig[toast.tone];
               return (

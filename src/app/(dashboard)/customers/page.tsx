@@ -119,10 +119,6 @@ export default function CustomersPage() {
         </Table>
       </div>
 
-      <p className="text-body-sm text-ink-muted">
-        Click a row to open the customer&apos;s full profile and transaction history.
-      </p>
-
       {data && data.total > 0 && (
         <div className="flex items-center justify-between">
           <p className="text-body-sm text-ink-muted">

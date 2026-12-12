@@ -1,5 +1,7 @@
 export const endpoints = {
   login: "/auth/login",
+  logout: "/auth/logout",
+  refresh: "/auth/refresh",
   transactions: "/transactions",
   transaction: (id: string) => `/transactions/${id}`,
   customers: "/customers",

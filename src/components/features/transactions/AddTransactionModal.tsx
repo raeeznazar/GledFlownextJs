@@ -199,7 +199,7 @@ export function AddTransactionModal({ open, onClose }: { open: boolean; onClose:
 
         <div className="flex items-center justify-between rounded-[var(--radius-sm)] bg-brand-subtle px-4 py-3">
           <p className="text-body-sm font-medium text-brand">Total (auto-calculated)</p>
-          <p className="text-h3 text-ink">{formatCurrency(total)}</p>
+          <p className="tabular text-h3 text-ink">{formatCurrency(total)}</p>
         </div>
 
         <div className="flex flex-col gap-1.5">
@@ -217,7 +217,7 @@ export function AddTransactionModal({ open, onClose }: { open: boolean; onClose:
             onChange={(e) => setRemarks(e.target.value)}
             rows={3}
             placeholder="Add a note about this transaction"
-            className="w-full resize-none rounded-[var(--radius-sm)] border border-border bg-input p-3 text-body-sm text-ink outline-none focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-brand/20"
+            className="w-full resize-none rounded-[var(--radius-sm)] border border-border bg-input p-3 text-[15px] text-ink placeholder:text-ink-faint outline-none focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-brand/20"
           />
         </div>
 

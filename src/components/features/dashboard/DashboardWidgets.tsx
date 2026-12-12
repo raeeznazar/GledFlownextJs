@@ -104,7 +104,7 @@ export function TodaysTransactionsWidget() {
         <ul className="divide-y divide-border">
           {rows.map(txn => (
             <li key={txn.id} className="flex items-center justify-between gap-3 py-2 text-body-sm">
-              <span className="text-ink-muted">
+              <span className="tabular text-ink-muted">
                 {new Date(txn.occurredAt).toLocaleTimeString([], {
                   hour: '2-digit',
                   minute: '2-digit',
@@ -115,7 +115,7 @@ export function TodaysTransactionsWidget() {
               </span>
               <span className="text-ink-muted">{txn.category?.name ?? '—'}</span>
               <Badge tone={txn.type === 'expense' ? 'danger' : 'success'}>{txn.type}</Badge>
-              <span className="font-semibold">{formatCurrency(toDisplayAmount(txn.total))}</span>
+              <span className="tabular font-semibold">{formatCurrency(toDisplayAmount(txn.total))}</span>
             </li>
           ))}
         </ul>
@@ -189,7 +189,7 @@ export function TopProductsWidget() {
               className="flex items-center justify-between text-body-sm"
             >
               <span className="text-ink">{row.item.name}</span>
-              <span className="font-semibold text-ink">
+              <span className="tabular font-semibold text-ink">
                 {formatCurrency(toDisplayAmount(row.netRevenue))}
               </span>
             </div>
@@ -218,7 +218,7 @@ export function ExpenseBreakdownWidget() {
             <div key={row.key ?? row.label} className="flex flex-col gap-1">
               <div className="flex items-center justify-between text-body-sm">
                 <span className="text-ink">{row.label}</span>
-                <span className="font-semibold text-ink">
+                <span className="tabular font-semibold text-ink">
                   {formatCurrency(toDisplayAmount(row.value))}
                 </span>
               </div>

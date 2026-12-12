@@ -48,7 +48,7 @@ function StatCard({
       <CardContent className="flex flex-col gap-2 p-5">
         <p className="text-body-sm font-medium text-ink-muted">{label}</p>
         <div className="flex items-baseline justify-between">
-          <p className="text-h2 text-ink">{value}</p>
+          <p className="tabular text-h2 text-ink">{value}</p>
           <ChangeBadge value={change} suffix={suffix} />
         </div>
       </CardContent>

@@ -106,6 +106,49 @@ export interface Paginated<T> {
   totalPages: number;
 }
 
+export interface AuthSessionUser {
+  id: string;
+  name: string;
+  email: string | null;
+  username: string | null;
+  phone: string | null;
+  status: string;
+  mustChangePassword: boolean;
+  lastActiveAt: string | null;
+  createdAt: string;
+}
+
+export interface AuthRole {
+  id: string;
+  name: string;
+  description: string | null;
+  experience: "operations" | "intelligence";
+  status: string;
+}
+
+export interface AuthBusiness {
+  id: string;
+  name: string;
+  businessType: string;
+  currency: string;
+  timezone: string;
+  setupCompleted: boolean;
+}
+
+export interface AuthMe {
+  user: AuthSessionUser;
+  role: AuthRole;
+  permissions: string[];
+  permissionsVersion: number;
+  business: AuthBusiness | null;
+}
+
+export interface AuthSessionResponse {
+  accessToken: string;
+  accessTokenExpiresAt: string;
+  me: AuthMe;
+}
+
 export interface ApiResponse<T> {
   success: boolean;
   message: string;

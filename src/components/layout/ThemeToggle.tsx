@@ -9,7 +9,7 @@ export function ThemeToggle() {
   const { resolvedTheme, setTheme } = useTheme();
   const mounted = useHydrated();
 
-  if (!mounted) return <div className="size-9" />;
+  if (!mounted) return <div className="size-10" />;
 
   const isDark = resolvedTheme === "dark";
 
