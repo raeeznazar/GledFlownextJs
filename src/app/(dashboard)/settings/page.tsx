@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { LogOut, Moon } from "lucide-react";
+import { Building2, LogOut, Moon } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { ComingSoon } from "@/components/layout/ComingSoon";
 import { Avatar } from "@/components/ui/Avatar";
@@ -78,7 +78,7 @@ export default function SettingsPage() {
       </Card>
 
       <ComingSoon
-        icon={Moon}
+        icon={Building2}
         title="Business settings coming soon"
         description="Business profile, billing details, invoice numbering, and notification preferences are on the roadmap."
       />

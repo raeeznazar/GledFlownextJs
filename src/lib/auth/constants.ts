@@ -10,7 +10,10 @@ export const REFRESH_TOKEN_TTL_DAYS = envNumber("REFRESH_TOKEN_TTL_DAYS", 1);
 export const REFRESH_TOKEN_TTL_DAYS_REMEMBER_ME = envNumber("REFRESH_TOKEN_TTL_DAYS_REMEMBER_ME", 30);
 
 export const REFRESH_TOKEN_COOKIE_NAME = "refresh_token";
-export const REFRESH_TOKEN_COOKIE_PATH = "/api/auth";
+// Path "/" so the proxy can see the cookie on page requests (it only checks presence).
+export const REFRESH_TOKEN_COOKIE_PATH = "/";
+// Cookies issued before the path change; still sent to /api/auth/* until they are cleared.
+export const LEGACY_REFRESH_TOKEN_COOKIE_PATH = "/api/auth";
 
 export const LOGIN_SUCCESS_MESSAGE = "Logged in successfully";
 export const LOGOUT_SUCCESS_MESSAGE = "Logged out successfully";

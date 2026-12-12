@@ -34,6 +34,8 @@
   --brand-subtle: #eaf0fe;
   /* Always-dark brand panel (login hero), independent of light/dark theme */
   --brand-ink-panel: #071126;
+  /* Sthiratha logo red, used as a sparing accent */
+  --accent-red: #ed1c24;
 
   /* Semantic status */
   --success: #10b981;
@@ -94,13 +96,13 @@
   --surface-inverse: #f1f5f9;
 
   /* Border */
-  --border: #2d2d33;
-  --border-strong: #3c3c44;
+  --border: #2a3247;
+  --border-strong: #3a4560;
 
   /* Ink (text) */
-  --ink: #f4f4f5;
-  --ink-muted: #a1a1aa;
-  --ink-faint: #6b6b74;
+  --ink: #f1f5f9;
+  --ink-muted: #a3aec2;
+  --ink-faint: #74809a;
 
   /* Brand */
   --brand: #5c82ef;
@@ -154,6 +156,7 @@
   --color-brand-ink: var(--brand-ink);
   --color-brand-subtle: var(--brand-subtle);
   --color-brand-ink-panel: var(--brand-ink-panel);
+  --color-accent-red: var(--accent-red);
 
   --color-success: var(--success);
   --color-success-bg: var(--success-bg);
@@ -186,14 +189,17 @@
   --text-display: 32px;
   --text-display--line-height: 40px;
   --text-display--font-weight: 700;
+  --text-display--letter-spacing: -0.02em;
 
   --text-h1: 28px;
   --text-h1--line-height: 36px;
   --text-h1--font-weight: 700;
+  --text-h1--letter-spacing: -0.02em;
 
   --text-h2: 22px;
   --text-h2--line-height: 30px;
   --text-h2--font-weight: 600;
+  --text-h2--letter-spacing: -0.015em;
 
   --text-h3: 18px;
   --text-h3--line-height: 25px;
@@ -242,6 +248,22 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+::selection {
+  background: var(--brand-subtle);
+  color: var(--ink);
+}
+
+/* Figures line up in columns and cards */
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
 /* Elegant default focus ring, used across inputs/buttons/links */
 :focus-visible {
   outline: 2px solid var(--ring);
@@ -286,4 +308,15 @@ body {
 *::-webkit-scrollbar-thumb {
   background: var(--border-strong);
   border-radius: var(--radius-full);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

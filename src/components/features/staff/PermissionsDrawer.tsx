@@ -112,7 +112,7 @@ function PermissionsEditor({ member, modules, view, onClose }: PermissionsEditor
           </div>
         </div>
       ))}
-      <div className="flex gap-3">
+      <div className="sticky bottom-0 -mx-6 -mb-6 flex gap-3 border-t border-border bg-card p-6">
         <Button variant="outline" className="flex-1" onClick={onClose}>
           Cancel
         </Button>

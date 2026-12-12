@@ -18,6 +18,14 @@ import { useDashboardSummary } from '@/hooks/use-dashboard-widgets';
 import { AddTransactionModal } from '@/components/features/transactions/AddTransactionModal';
 import { useAuthStore } from '@/stores/auth-store';
 
+/** Greeting that follows the viewer's local hour. */
+function greeting(date: Date = new Date()): string {
+  const hour = date.getHours();
+  if (hour < 12) return 'Good morning';
+  if (hour < 17) return 'Good afternoon';
+  return 'Good evening';
+}
+
 export default function DashboardPage() {
   const { data, isLoading, isError, refetch } = useDashboardSummary();
   const [addOpen, setAddOpen] = useState(false);
@@ -26,7 +34,7 @@ export default function DashboardPage() {
   return (
     <>
       <PageHeader
-        title={`Good morning, ${user?.name.split(' ')[0] ?? 'Admin'}`}
+        title={`${greeting()}, ${user?.name.split(' ')[0] ?? 'Admin'}`}
         description="Manage your printing press operations with live insights."
         action={
           <Button leftIcon={<Plus className="size-4" />} onClick={() => setAddOpen(true)}>

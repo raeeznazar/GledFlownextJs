@@ -2,7 +2,7 @@
 
 import { useEffect, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { XCircle } from "lucide-react";
+import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export interface DrawerProps {
@@ -33,8 +33,7 @@ export function Drawer({ open, onClose, title, children, footer, width = 450 }: 
   return createPortal(
     <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true">
       <div
-        className="absolute inset-0 bg-surface-inverse"
-        style={{ opacity: "var(--opacity-overlay)" }}
+        className="absolute inset-0 bg-slate-950/50 backdrop-blur-[2px]"
         onClick={onClose}
         aria-hidden
       />
@@ -42,7 +41,7 @@ export function Drawer({ open, onClose, title, children, footer, width = 450 }: 
         className={cn(
           "relative flex h-full w-full max-w-[450px] flex-col bg-card shadow-md animate-in-right"
         )}
-        style={{ width }}
+        style={{ width, maxWidth: "100%" }}
       >
         {title && (
           <div className="flex items-center justify-between border-b border-border p-6">
@@ -51,9 +50,9 @@ export function Drawer({ open, onClose, title, children, footer, width = 450 }: 
               type="button"
               onClick={onClose}
               aria-label="Close"
-              className="flex size-8 items-center justify-center rounded-full bg-surface-100 text-ink-muted hover:text-ink"
+              className="flex size-8 items-center justify-center rounded-full text-ink-faint transition-colors hover:bg-surface-100 hover:text-ink"
             >
-              <XCircle className="size-[18px]" />
+              <X className="size-4" />
             </button>
           </div>
         )}

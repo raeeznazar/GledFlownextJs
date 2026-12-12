@@ -42,8 +42,8 @@ export function Sidebar({
                 className={cn(
                   "flex h-[38px] items-center gap-3 rounded-[var(--radius-sm)] px-3 text-[14px] font-medium transition-colors",
                   active
-                    ? "bg-brand text-brand-ink font-semibold"
-                    : "text-ink hover:bg-surface-100"
+                    ? "bg-brand-subtle text-brand font-semibold"
+                    : "text-ink-muted hover:bg-surface-100 hover:text-ink"
                 )}
               >
                 <Icon className="size-[18px] shrink-0" strokeWidth={2} />
@@ -89,8 +89,7 @@ export function Sidebar({
       {mobileOpen && (
         <div className="fixed inset-0 z-50 lg:hidden">
           <div
-            className="absolute inset-0 bg-surface-inverse"
-            style={{ opacity: "var(--opacity-overlay)" }}
+            className="absolute inset-0 bg-slate-950/50 backdrop-blur-[2px]"
             onClick={onCloseMobile}
             aria-hidden
           />

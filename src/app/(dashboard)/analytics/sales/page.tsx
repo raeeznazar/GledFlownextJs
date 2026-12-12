@@ -18,7 +18,7 @@ function StatCard({ label, value }: { label: string; value: string }) {
     <Card>
       <CardContent className="flex flex-col gap-2 p-5">
         <p className="text-body-sm font-medium text-ink-muted">{label}</p>
-        <p className="text-h2 text-ink">{value}</p>
+        <p className="tabular text-h2 text-ink">{value}</p>
       </CardContent>
     </Card>
   );
@@ -116,7 +116,7 @@ export default function SalesAnalyticsPage() {
               <div key={row.id} className="flex flex-col gap-1.5">
                 <div className="flex items-center justify-between text-body-sm">
                   <span className="font-medium text-ink">{row.name}</span>
-                  <span className="font-semibold text-ink">
+                  <span className="tabular font-semibold text-ink">
                     {formatCurrency(toAmount(row.stats?.totalPurchases))} ·{' '}
                     {row.stats?.transactionCount ?? 0} orders
                   </span>

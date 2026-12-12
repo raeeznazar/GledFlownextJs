@@ -13,9 +13,9 @@ export function KpiCard({
   const positive = change >= 0;
   return (
     <div className="flex flex-1 min-w-[150px] flex-col gap-2 rounded-[var(--radius-md)] border border-border bg-card p-5 shadow-sm">
-      <p className="text-label text-ink-muted">{label}</p>
+      <p className="text-body-sm font-medium text-ink-muted">{label}</p>
       <div className="flex items-baseline justify-between gap-2">
-        <p className="text-h2 text-ink whitespace-nowrap">{formatCurrency(value)}</p>
+        <p className="tabular text-h2 text-ink whitespace-nowrap">{formatCurrency(value)}</p>
         <Badge tone={positive ? "success" : "danger"} className="shrink-0">
           {positive ? "+" : ""}
           {change}%

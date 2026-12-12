@@ -105,11 +105,6 @@ export default function CategoriesPage() {
         </Table>
       </div>
 
-      <p className="text-body-sm text-ink-muted">
-        Categories group the income and expense types staff choose from when recording a
-        transaction.
-      </p>
-
       <ConfirmDialog
         open={!!pendingDelete}
         title={`Delete "${pendingDelete?.name}"?`}

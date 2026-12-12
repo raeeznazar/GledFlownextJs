@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 
 export function Table({ className, ...props }: HTMLAttributes<HTMLTableElement>) {
   return (
-    <div className="w-full overflow-x-auto rounded-[var(--radius-md)] border border-border">
+    <div className="w-full overflow-x-auto rounded-[var(--radius-md)] border border-border bg-card">
       <table className={cn("w-full text-left text-body-sm", className)} {...props} />
     </div>
   );
@@ -30,7 +30,7 @@ export function TableHeadCell({ className, ...props }: ThHTMLAttributes<HTMLTabl
   return (
     <th
       className={cn(
-        "px-4 py-3 text-label text-ink-muted font-medium uppercase tracking-wide text-[11px] whitespace-nowrap",
+        "px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-ink-muted whitespace-nowrap",
         className
       )}
       {...props}
@@ -39,5 +39,5 @@ export function TableHeadCell({ className, ...props }: ThHTMLAttributes<HTMLTabl
 }
 
 export function TableCell({ className, ...props }: TdHTMLAttributes<HTMLTableCellElement>) {
-  return <td className={cn("px-4 py-3 text-ink align-middle", className)} {...props} />;
+  return <td className={cn("tabular px-4 py-3.5 text-ink align-middle", className)} {...props} />;
 }

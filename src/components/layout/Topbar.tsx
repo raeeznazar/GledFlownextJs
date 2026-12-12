@@ -1,6 +1,7 @@
 "use client";
 
-import { Menu, Search, Bell } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Menu, Search } from "lucide-react";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { Avatar } from "@/components/ui/Avatar";
 import { Dropdown } from "@/components/ui/Dropdown";
@@ -8,6 +9,7 @@ import { Input } from "@/components/ui/Input";
 import { useAuthStore } from "@/stores/auth-store";
 
 export function Topbar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
+  const router = useRouter();
   const user = useAuthStore((s) => s.user);
   const logout = useAuthStore((s) => s.logout);
 
@@ -28,24 +30,16 @@ export function Topbar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
 
       <div className="ml-auto flex items-center gap-1.5">
         <ThemeToggle />
-        <button
-          type="button"
-          aria-label="Notifications"
-          className="relative flex size-9 items-center justify-center rounded-[var(--radius-sm)] text-ink-muted hover:bg-surface-100 hover:text-ink transition-colors"
-        >
-          <Bell className="size-[18px]" />
-          <span className="absolute right-2 top-2 size-1.5 rounded-full bg-danger" />
-        </button>
         <Dropdown
           align="right"
+          label="Account menu"
           trigger={
             <span className="flex items-center gap-2 pl-1">
               <Avatar name={user?.name ?? "Admin"} size="sm" />
             </span>
           }
           items={[
-            { label: "Profile", onSelect: () => {} },
-            { label: "Settings", onSelect: () => {} },
+            { label: "Settings", onSelect: () => router.push("/settings") },
             { label: "Log out", onSelect: logout, danger: true },
           ]}
         />

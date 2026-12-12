@@ -48,11 +48,11 @@ export default function NewCategoryPage() {
         <button
           onClick={() => router.push("/categories")}
           aria-label="Back to categories"
-          className="flex items-center justify-center rounded-[var(--radius-full)] border border-border bg-card p-2 text-ink-muted transition-colors hover:text-ink"
+          className="flex items-center justify-center rounded-[var(--radius-full)] border border-border bg-card p-2 text-ink-muted transition-colors hover:bg-surface-100 hover:text-ink"
         >
           <ArrowLeft className="size-4" />
         </button>
-        <h1 className="text-h2 text-ink">New Category</h1>
+        <h1 className="text-h1 text-ink">New Category</h1>
       </div>
 
       <div className="flex w-full max-w-[640px] flex-col gap-6 rounded-[var(--radius-md)] border border-border bg-card p-6">
@@ -68,9 +68,6 @@ export default function NewCategoryPage() {
             }}
             error={error}
           />
-          <p className="text-caption text-ink-muted">
-            This is the category staff will pick from when recording a transaction.
-          </p>
         </div>
 
         <div className="h-px w-full bg-border" />

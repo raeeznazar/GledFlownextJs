@@ -15,6 +15,7 @@ import {
   TableRow,
 } from '@/components/ui/Table';
 import { SkeletonRow } from '@/components/ui/Skeleton';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { AddStaffModal } from '@/components/features/staff/AddStaffModal';
 import { PermissionsDrawer } from '@/components/features/staff/PermissionsDrawer';
 import { useSetStaffActive, useStaff } from '@/hooks/use-staff';
@@ -26,6 +27,7 @@ export default function StaffPage() {
   const setActive = useSetStaffActive();
   const [addOpen, setAddOpen] = useState(false);
   const [permissionsFor, setPermissionsFor] = useState<StaffUser | null>(null);
+  const [pendingDeactivate, setPendingDeactivate] = useState<StaffUser | null>(null);
 
   return (
     <>
@@ -87,25 +89,22 @@ export default function StaffPage() {
                   </TableCell>
                   <TableCell className="text-ink-muted">{formatDate(s.createdAt)}</TableCell>
                   <TableCell>
-                    <div className="flex justify-end gap-3 text-body-sm font-semibold text-brand">
+                    <div className="flex justify-end gap-4 text-body-sm font-semibold text-brand">
                       <button
-                        className="rounded-[var(--radius-sm)] transition-colors hover:text-brand-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+                        className={`rounded-[var(--radius-sm)] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] ${
+                          s.status === 'active'
+                            ? 'text-ink-muted hover:text-danger'
+                            : 'text-brand hover:text-brand-hover'
+                        }`}
                         disabled={setActive.isPending}
-                        onClick={() => {
-                          const activate = s.status !== 'active';
-                          if (
-                            activate ||
-                            window.confirm(
-                              `Deactivate ${s.name}? They will be signed out and unable to log in.`,
-                            )
-                          ) {
-                            setActive.mutate({ id: s.id, active: activate });
-                          }
-                        }}
+                        onClick={() =>
+                          s.status === 'active'
+                            ? setPendingDeactivate(s)
+                            : setActive.mutate({ id: s.id, active: true })
+                        }
                       >
                         {s.status === 'active' ? 'Deactivate' : 'Reactivate'}
                       </button>
-                      <span className="text-ink-faint">—</span>
                       <button
                         className="rounded-[var(--radius-sm)] transition-colors hover:text-brand-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
                         onClick={() => setPermissionsFor(s)}
@@ -127,10 +126,21 @@ export default function StaffPage() {
         </Table>
       </div>
 
-      <p className="text-body-sm text-ink-muted">
-        Click &apos;Permissions&apos; on any row to open the permissions editor for that person.
-      </p>
-
+      <ConfirmDialog
+        open={!!pendingDeactivate}
+        title={`Deactivate ${pendingDeactivate?.name ?? 'this person'}?`}
+        description="They will be signed out and unable to log in until reactivated."
+        confirmLabel="Deactivate"
+        loading={setActive.isPending}
+        onClose={() => setPendingDeactivate(null)}
+        onConfirm={() => {
+          if (!pendingDeactivate) return;
+          setActive.mutate(
+            { id: pendingDeactivate.id, active: false },
+            { onSuccess: () => setPendingDeactivate(null) },
+          );
+        }}
+      />
       <AddStaffModal open={addOpen} onClose={() => setAddOpen(false)} />
       <PermissionsDrawer member={permissionsFor} onClose={() => setPermissionsFor(null)} />
     </>

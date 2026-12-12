@@ -3,7 +3,11 @@ import type { Scalars } from "@prisma/orm-postgres/family-contract/types";
 
 import { ok } from "@/lib/api-response";
 import { mapBusinessToResponse } from "@/lib/auth/business-response";
-import { REFRESH_TOKEN_COOKIE_NAME, REFRESH_TOKEN_COOKIE_PATH } from "@/lib/auth/constants";
+import {
+  LEGACY_REFRESH_TOKEN_COOKIE_PATH,
+  REFRESH_TOKEN_COOKIE_NAME,
+  REFRESH_TOKEN_COOKIE_PATH,
+} from "@/lib/auth/constants";
 import { signAccessToken } from "@/lib/auth/jwt";
 import type { Models } from "@/prisma/contract";
 
@@ -17,7 +21,17 @@ export function getClientMetadata(req: NextRequest) {
   return { ipAddress, userAgent };
 }
 
+// A second Set-Cookie with the same name would overwrite the first in `response.cookies`,
+// so the legacy-path expiry is appended as a raw header.
+function expireLegacyRefreshTokenCookie(response: NextResponse) {
+  response.headers.append(
+    "Set-Cookie",
+    `${REFRESH_TOKEN_COOKIE_NAME}=; Path=${LEGACY_REFRESH_TOKEN_COOKIE_PATH}; Max-Age=0; HttpOnly; SameSite=Lax`,
+  );
+}
+
 export function setRefreshTokenCookie(response: NextResponse, refreshSecret: string, expiresAt: Date) {
+  expireLegacyRefreshTokenCookie(response);
   response.cookies.set(REFRESH_TOKEN_COOKIE_NAME, refreshSecret, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
@@ -28,6 +42,7 @@ export function setRefreshTokenCookie(response: NextResponse, refreshSecret: str
 }
 
 export function clearRefreshTokenCookie(response: NextResponse) {
+  expireLegacyRefreshTokenCookie(response);
   response.cookies.delete({
     name: REFRESH_TOKEN_COOKIE_NAME,
     path: REFRESH_TOKEN_COOKIE_PATH,

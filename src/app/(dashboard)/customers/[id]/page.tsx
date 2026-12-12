@@ -54,31 +54,31 @@ export default function CustomerDetailsPage() {
         <button
           onClick={() => router.push("/customers")}
           aria-label="Back to customers"
-          className="flex items-center justify-center rounded-[var(--radius-full)] border border-border bg-card p-2 text-ink-muted transition-colors hover:text-ink"
+          className="flex items-center justify-center rounded-[var(--radius-full)] border border-border bg-card p-2 text-ink-muted transition-colors hover:bg-surface-100 hover:text-ink"
         >
           <ArrowLeft className="size-4" />
         </button>
         <Avatar name={customer.name} size="lg" />
-        <h1 className="text-h1 text-ink">{customer.name}</h1>
+        <h1 className="min-w-0 truncate text-h1 text-ink">{customer.name}</h1>
       </div>
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card>
           <CardContent className="flex flex-col gap-2 p-5">
             <p className="text-body-sm font-medium text-ink-muted">Total Sales</p>
-            <p className="text-h2 text-ink">{formatCurrency(customer.totalSpent)}</p>
+            <p className="tabular text-h2 text-ink">{formatCurrency(customer.totalSpent)}</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="flex flex-col gap-2 p-5">
             <p className="text-body-sm font-medium text-ink-muted">Transactions</p>
-            <p className="text-h2 text-ink">{customer.totalOrders}</p>
+            <p className="tabular text-h2 text-ink">{customer.totalOrders}</p>
           </CardContent>
         </Card>
         <Card>
           <CardContent className="flex flex-col gap-2 p-5">
             <p className="text-body-sm font-medium text-ink-muted">Last Purchase</p>
-            <p className="text-h2 text-ink">
+            <p className="tabular text-h2 text-ink">
               {customer.lastOrderAt ? formatDate(customer.lastOrderAt) : "—"}
             </p>
           </CardContent>
@@ -96,19 +96,19 @@ export default function CustomerDetailsPage() {
       <Card>
         <CardContent className="flex flex-wrap gap-10 p-6">
           <div className="flex flex-col gap-1">
-            <p className="text-caption uppercase text-ink-muted">Phone</p>
+            <p className="text-caption font-medium uppercase tracking-wider text-ink-muted">Phone</p>
             <p className="text-body-sm font-medium text-ink">{customer.phone}</p>
           </div>
           <div className="flex flex-col gap-1">
-            <p className="text-caption uppercase text-ink-muted">Email</p>
+            <p className="text-caption font-medium uppercase tracking-wider text-ink-muted">Email</p>
             <p className="text-body-sm font-medium text-ink">{customer.email || "—"}</p>
           </div>
           <div className="flex flex-col gap-1">
-            <p className="text-caption uppercase text-ink-muted">Company</p>
+            <p className="text-caption font-medium uppercase tracking-wider text-ink-muted">Company</p>
             <p className="text-body-sm font-medium text-ink">{customer.company || "—"}</p>
           </div>
           <div className="flex flex-col gap-1">
-            <p className="text-caption uppercase text-ink-muted">Customer Since</p>
+            <p className="text-caption font-medium uppercase tracking-wider text-ink-muted">Customer Since</p>
             <p className="text-body-sm font-medium text-ink">{formatDate(customer.createdAt)}</p>
           </div>
         </CardContent>
@@ -133,7 +133,7 @@ export default function CustomerDetailsPage() {
                     <TableCell className="text-ink-muted">{formatDate(t.date)}</TableCell>
                     <TableCell className="font-semibold">{t.categoryName}</TableCell>
                     <TableCell>
-                      <Badge tone={t.type === "income" ? "brand" : "warning"}>
+                      <Badge tone={t.type === "income" ? "success" : "warning"}>
                         {t.type === "income" ? "Income" : "Expense"}
                       </Badge>
                     </TableCell>
