@@ -7,6 +7,9 @@ import {
   LEGACY_REFRESH_TOKEN_COOKIE_PATH,
   REFRESH_TOKEN_COOKIE_NAME,
   REFRESH_TOKEN_COOKIE_PATH,
+  SESSION_PRESENT_COOKIE_NAME,
+  SESSION_PRESENT_COOKIE_PATH,
+  SESSION_PRESENT_COOKIE_VALUE,
 } from "@/lib/auth/constants";
 import { signAccessToken } from "@/lib/auth/jwt";
 import type { Models } from "@/prisma/contract";
@@ -21,32 +24,53 @@ export function getClientMetadata(req: NextRequest) {
   return { ipAddress, userAgent };
 }
 
-// A second Set-Cookie with the same name would overwrite the first in `response.cookies`,
-// so the legacy-path expiry is appended as a raw header.
-function expireLegacyRefreshTokenCookie(response: NextResponse) {
-  response.headers.append(
-    "Set-Cookie",
-    `${REFRESH_TOKEN_COOKIE_NAME}=; Path=${LEGACY_REFRESH_TOKEN_COOKIE_PATH}; Max-Age=0; HttpOnly; SameSite=Lax`,
+type CookieOptions = { httpOnly: true; sameSite: "Lax"; secure: boolean };
+
+// One options object for every auth cookie so HttpOnly/SameSite/Secure never drift apart.
+function cookieOptions(): CookieOptions {
+  return { httpOnly: true, sameSite: "Lax", secure: process.env.NODE_ENV === "production" };
+}
+
+function serializeCookie(name: string, value: string, path: string, expiresAt: Date | null): string {
+  const { httpOnly, sameSite, secure } = cookieOptions();
+  const parts = [`${name}=${value}`, `Path=${path}`];
+  // A null expiry deletes the cookie.
+  parts.push(
+    expiresAt
+      ? `Expires=${expiresAt.toUTCString()}`
+      : "Expires=Thu, 01 Jan 1970 00:00:00 GMT; Max-Age=0",
   );
+  if (httpOnly) parts.push("HttpOnly");
+  parts.push(`SameSite=${sameSite}`);
+  if (secure) parts.push("Secure");
+  return parts.join("; ");
+}
+
+// Several Set-Cookie headers can share a name (different paths), which `response.cookies`
+// would collapse, so every cookie is appended as a raw header.
+function appendCookies(response: NextResponse, cookies: string[]): void {
+  for (const cookie of cookies) response.headers.append("Set-Cookie", cookie);
 }
 
 export function setRefreshTokenCookie(response: NextResponse, refreshSecret: string, expiresAt: Date) {
-  expireLegacyRefreshTokenCookie(response);
-  response.cookies.set(REFRESH_TOKEN_COOKIE_NAME, refreshSecret, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    path: REFRESH_TOKEN_COOKIE_PATH,
-    expires: expiresAt,
-  });
+  appendCookies(response, [
+    serializeCookie(REFRESH_TOKEN_COOKIE_NAME, "", LEGACY_REFRESH_TOKEN_COOKIE_PATH, null),
+    serializeCookie(REFRESH_TOKEN_COOKIE_NAME, refreshSecret, REFRESH_TOKEN_COOKIE_PATH, expiresAt),
+    serializeCookie(
+      SESSION_PRESENT_COOKIE_NAME,
+      SESSION_PRESENT_COOKIE_VALUE,
+      SESSION_PRESENT_COOKIE_PATH,
+      expiresAt,
+    ),
+  ]);
 }
 
 export function clearRefreshTokenCookie(response: NextResponse) {
-  expireLegacyRefreshTokenCookie(response);
-  response.cookies.delete({
-    name: REFRESH_TOKEN_COOKIE_NAME,
-    path: REFRESH_TOKEN_COOKIE_PATH,
-  });
+  appendCookies(response, [
+    serializeCookie(REFRESH_TOKEN_COOKIE_NAME, "", LEGACY_REFRESH_TOKEN_COOKIE_PATH, null),
+    serializeCookie(REFRESH_TOKEN_COOKIE_NAME, "", REFRESH_TOKEN_COOKIE_PATH, null),
+    serializeCookie(SESSION_PRESENT_COOKIE_NAME, "", SESSION_PRESENT_COOKIE_PATH, null),
+  ]);
 }
 
 export async function createAuthenticatedSessionResponse(params: {

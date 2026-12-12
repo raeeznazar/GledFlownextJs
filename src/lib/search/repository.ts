@@ -5,14 +5,22 @@ import { db } from '@/prisma/db';
 import { EntityStatus } from '../common/constants';
 import type { TCondition } from '../common/db-helpers';
 import { DEFAULT_LIST_STATUSES } from '../transactions/constants';
+import type { IAccessGrant } from '../transactions/scope.service';
 
 import type { ISearchTerms } from './terms';
 
 // Every query: filters and the LIMIT run in PostgreSQL, columns are an explicit allow-list
 // (no row is fetched whole), and user text only ever reaches the database as a parameter.
 
-/** `recordedById` is the own-scope restriction; null means the caller may see every row. */
-export function searchTransactions(terms: ISearchTerms, limit: number, recordedById: string | null) {
+/**
+ * `access` is the caller's per-type read grants (non-empty): a row is visible when its type is
+ * in a grant's `types` and, for an own-scoped grant, it was recorded by that caller.
+ */
+export function searchTransactions(
+  terms: ISearchTerms,
+  limit: number,
+  access: readonly IAccessGrant[],
+) {
   return db.orm.public.Transaction.select('id', 'referenceNo', 'type', 'total', 'occurredAt')
     .where(t => {
       const matches: TCondition[] = [t.referenceNo.ilike(terms.text)];
@@ -22,11 +30,16 @@ export function searchTransactions(terms: ISearchTerms, limit: number, recordedB
       if (terms.id) {
         matches.push(t.id.eq(terms.id));
       }
-      const conditions: TCondition[] = [t.status.in([...DEFAULT_LIST_STATUSES]), or(...matches)];
-      if (recordedById) {
-        conditions.push(t.recordedById.eq(recordedById));
-      }
-      return and(...conditions);
+      const slices: TCondition[] = access.map(grant =>
+        grant.ownerId
+          ? and(t.type.in([...grant.types]), t.recordedById.eq(grant.ownerId))
+          : t.type.in([...grant.types]),
+      );
+      return and(
+        t.status.in([...DEFAULT_LIST_STATUSES]),
+        or(...matches),
+        slices.length === 1 ? (slices[0] as TCondition) : or(...slices),
+      );
     })
     .orderBy([t => t.occurredAt.desc(), t => t.id.desc()])
     .limit(limit)

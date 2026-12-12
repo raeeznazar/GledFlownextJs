@@ -1,8 +1,8 @@
-import { type TStatusFilter } from '../common/constants';
-import { escapeLike, type TRawHost } from '../common/db-helpers';
-import type { TSortOrder } from '../common/pagination';
+import { type TStatusFilter } from "../common/constants";
+import { escapeLike, type TRawHost } from "../common/db-helpers";
+import type { TSortOrder } from "../common/pagination";
 
-import { MIN_PHONE_SEARCH_DIGITS, type TCustomerSortField } from './constants';
+import { MIN_PHONE_SEARCH_DIGITS, type TCustomerSortField } from "./constants";
 
 export interface ICustomerFilter {
   readonly id: string | null;
@@ -20,6 +20,7 @@ export interface ICustomerStatsRow {
   readonly name: string;
   readonly phone: string | null;
   readonly email: string | null;
+  readonly company: string | null;
   readonly notes: string | null;
   readonly status: string;
   readonly createdById: string | null;
@@ -35,12 +36,12 @@ export interface ICustomerStatsRow {
 /** Search terms: name/email substring, plus a digits-only substring for phone numbers. */
 function searchParams(search: string | null): { text: string; phone: string } {
   if (!search) {
-    return { text: '', phone: '' };
+    return { text: "", phone: "" };
   }
-  const digits = search.replace(/\D/g, '');
+  const digits = search.replace(/\D/g, "");
   return {
     text: `%${escapeLike(search)}%`,
-    phone: digits.length >= MIN_PHONE_SEARCH_DIGITS ? `%${digits}%` : '',
+    phone: digits.length >= MIN_PHONE_SEARCH_DIGITS ? `%${digits}%` : "",
   };
 }
 
@@ -54,7 +55,7 @@ function searchParams(search: string | null): { text: string; phone: string } {
  *
  * Aggregation happens in PostgreSQL over the filtered customer set only (no N+1, no in-memory
  * totals); pagination (LIMIT/OFFSET) is applied after the stats are joined, so it cannot
-   * change them.
+ * change them.
  */
 export async function queryCustomerRows(
   host: TRawHost,
@@ -65,7 +66,7 @@ export async function queryCustomerRows(
 ): Promise<ICustomerStatsRow[]> {
   const tx = host;
   const { text, phone } = searchParams(filter.search);
-  const idText = filter.id ?? '';
+  const idText = filter.id ?? "";
   const { sortBy, sortOrder } = sort;
   const rows = await tx.query(
     tx.raw.sql`
@@ -99,7 +100,7 @@ export async function queryCustomerRows(
           AND i.customer_id IN (SELECT id FROM filtered)
         GROUP BY i.customer_id
       )
-      SELECT f.id::text AS id, f.name, f.phone, f.email, f.notes, f.status,
+      SELECT f.id::text AS id, f.name, f.phone, f.email, f.company, f.notes, f.status,
              f.created_by::text AS created_by,
              to_char(f.created_at AT TIME ZONE 'UTC',
                'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS created_at,
@@ -135,42 +136,48 @@ export async function queryCustomerRows(
         f.id ASC
       LIMIT ${limit}::int OFFSET ${offset}::int`
       .returnsRow({
-        id: { codecId: 'pg/text@1', nullable: false },
-        name: { codecId: 'pg/text@1', nullable: false },
-        phone: { codecId: 'pg/text@1', nullable: true },
-        email: { codecId: 'pg/text@1', nullable: true },
-        notes: { codecId: 'pg/text@1', nullable: true },
-        status: { codecId: 'pg/text@1', nullable: false },
-        created_by: { codecId: 'pg/text@1', nullable: true },
-        created_at: { codecId: 'pg/text@1', nullable: false },
-        updated_at: { codecId: 'pg/text@1', nullable: false },
-        total_purchases: { codecId: 'pg/text@1', nullable: false },
-        transaction_count: { codecId: 'pg/int4@1', nullable: false },
-        first_purchase_at: { codecId: 'pg/text@1', nullable: true },
-        last_purchase_at: { codecId: 'pg/text@1', nullable: true },
+        id: { codecId: "pg/text@1", nullable: false },
+        name: { codecId: "pg/text@1", nullable: false },
+        phone: { codecId: "pg/text@1", nullable: true },
+        email: { codecId: "pg/text@1", nullable: true },
+        company: { codecId: "pg/text@1", nullable: true },
+        notes: { codecId: "pg/text@1", nullable: true },
+        status: { codecId: "pg/text@1", nullable: false },
+        created_by: { codecId: "pg/text@1", nullable: true },
+        created_at: { codecId: "pg/text@1", nullable: false },
+        updated_at: { codecId: "pg/text@1", nullable: false },
+        total_purchases: { codecId: "pg/text@1", nullable: false },
+        transaction_count: { codecId: "pg/int4@1", nullable: false },
+        first_purchase_at: { codecId: "pg/text@1", nullable: true },
+        last_purchase_at: { codecId: "pg/text@1", nullable: true },
       })
       .build(),
   );
-  const toDate = (value: string | null): Date | null => (value ? new Date(value) : null);
-  return (rows as Array<Record<string, string | number | null>>).map(row => ({
-    id: row['id'] as string,
-    name: row['name'] as string,
-    phone: row['phone'] as string | null,
-    email: row['email'] as string | null,
-    notes: row['notes'] as string | null,
-    status: row['status'] as string,
-    createdById: row['created_by'] as string | null,
-    createdAt: new Date(row['created_at'] as string),
-    updatedAt: new Date(row['updated_at'] as string),
-    totalPurchases: row['total_purchases'] as string,
-    transactionCount: row['transaction_count'] as number,
-    firstPurchaseAt: toDate(row['first_purchase_at'] as string | null),
-    lastPurchaseAt: toDate(row['last_purchase_at'] as string | null),
+  const toDate = (value: string | null): Date | null =>
+    value ? new Date(value) : null;
+  return (rows as Array<Record<string, string | number | null>>).map((row) => ({
+    id: row["id"] as string,
+    name: row["name"] as string,
+    phone: row["phone"] as string | null,
+    email: row["email"] as string | null,
+    company: row["company"] as string | null,
+    notes: row["notes"] as string | null,
+    status: row["status"] as string,
+    createdById: row["created_by"] as string | null,
+    createdAt: new Date(row["created_at"] as string),
+    updatedAt: new Date(row["updated_at"] as string),
+    totalPurchases: row["total_purchases"] as string,
+    transactionCount: row["transaction_count"] as number,
+    firstPurchaseAt: toDate(row["first_purchase_at"] as string | null),
+    lastPurchaseAt: toDate(row["last_purchase_at"] as string | null),
   }));
 }
 
 /** Total rows matching the list filter (independent of page and of the statistics). */
-export async function countCustomers(host: TRawHost, filter: ICustomerFilter): Promise<number> {
+export async function countCustomers(
+  host: TRawHost,
+  filter: ICustomerFilter,
+): Promise<number> {
   const tx = host;
   const { text, phone } = searchParams(filter.search);
   const rows = await tx.query(
@@ -182,7 +189,7 @@ export async function countCustomers(host: TRawHost, filter: ICustomerFilter): P
              OR c.name ILIKE ${text}::text ESCAPE '\\'
              OR c.email ILIKE ${text}::text ESCAPE '\\'
              OR (${phone}::text <> '' AND c.phone LIKE ${phone}::text))`
-      .returnsRow({ total: { codecId: 'pg/int4@1', nullable: false } })
+      .returnsRow({ total: { codecId: "pg/int4@1", nullable: false } })
       .build(),
   );
   return (rows as Array<{ total: number }>)[0]?.total ?? 0;

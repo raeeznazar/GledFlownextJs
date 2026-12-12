@@ -43,6 +43,7 @@ SUITE('Global search API (SRC-01)', () => {
   let ownTxnId = '';
   let otherTxnId = '';
   let amountTxnId = '';
+  let expenseTxnId = '';
 
   async function roleWith(label: string, keys: string[]): Promise<string> {
     const orm = db.orm.public;
@@ -90,10 +91,11 @@ SUITE('Global search API (SRC-01)', () => {
     await makeUser('customersOnly', ['customer:view']);
     await makeUser('itemsOnly', ['item:view']);
     await makeUser('usersOnly', ['user:manage']);
+    await makeUser('expenseOnly', ['expense:view_all']);
     await makeUser('nothing', []);
     await makeUser('inactive', [], { status: 'inactive' });
 
-    const category = (await orm.Category.where({ kind: 'income', status: 'active' }).first())!;
+    const category = (await orm.Category.where({ status: 'active' }).first())!;
     await orm.Customer.create({ name: `Anu ${needle}`, phone: `+9198${tag.replace(/\D/g, '1')}111111`.slice(0, 13), email: `cust-${tag}@example.test`, notes: 'PRIVATE-NOTE' } as never);
     await orm.Customer.create({ name: `Anu inactive ${needle}`, status: 'inactive' } as never);
     await orm.Item.create({ name: `Printing ${needle}`, itemType: 'service', categoryId: category.id, defaultPrice: '120.00', standardCost: '40.00' } as never);
@@ -101,6 +103,7 @@ SUITE('Global search API (SRC-01)', () => {
     ownTxnId = (await txn(`SRC-${needle}-OWN`, '777.31', ids['ownOnly']!, { remarks: 'PRIVATE-REMARK' })).id;
     otherTxnId = (await txn(`SRC-${needle}-OTHER`, '888.31', ids['everything']!)).id;
     amountTxnId = ownTxnId;
+    expenseTxnId = (await txn(`SRC-${needle}-EXP`, '55.31', ids['everything']!, { type: 'expense' })).id;
   });
 
   describe('validation and authentication', () => {
@@ -165,6 +168,14 @@ SUITE('Global search API (SRC-01)', () => {
       expect(own.map((t: { id: string }) => t.id)).toEqual([ownTxnId]);
       expect((await search(tokens['ownOnly'], `?q=${otherTxnId}`)).json.data.transactions).toEqual([]);
     });
+    it('scopes expenses by expense:* and incomes by transaction:*, never mixing them', async () => {
+      const q = `?q=SRC-${needle}`;
+      const idsOf = async (label: string): Promise<string[]> =>
+        (await search(tokens[label], q)).json.data.transactions.map((t: { id: string }) => t.id);
+      expect(await idsOf('expenseOnly')).toEqual([expenseTxnId]);
+      expect(await idsOf('ownOnly')).toEqual([ownTxnId]);
+      expect((await idsOf('everything')).sort()).toEqual([ownTxnId, otherTxnId].sort());
+    });
     it('exposes only the summary fields', async () => {
       const res = await search(tokens['everything'], `?q=${needle}-OWN`);
       expect(Object.keys(res.json.data.transactions[0]).sort()).toEqual(['id', 'occurredAt', 'referenceNo', 'total', 'type']);
@@ -213,7 +224,7 @@ SUITE('Global search API (SRC-01)', () => {
   describe('limits', () => {
     it('applies the limit to each group independently, defaulting to 5', async () => {
       const orm = db.orm.public;
-      const category = (await orm.Category.where({ kind: 'income', status: 'active' }).first())!;
+      const category = (await orm.Category.where({ status: 'active' }).first())!;
       const marker = `lim${tag}`;
       for (let i = 0; i < 7; i += 1) {
         await orm.Item.create({ name: `${marker} item ${i}`, itemType: 'product', categoryId: category.id } as never);

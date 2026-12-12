@@ -3,14 +3,14 @@ import { cn } from "@/lib/utils";
 
 export function Table({ className, ...props }: HTMLAttributes<HTMLTableElement>) {
   return (
-    <div className="w-full overflow-x-auto rounded-[var(--radius-md)] border border-border bg-card">
+    <div className="w-full overflow-x-auto rounded-[var(--radius-lg)] border border-border bg-card shadow-sm">
       <table className={cn("w-full text-left text-body-sm", className)} {...props} />
     </div>
   );
 }
 
 export function TableHead({ className, ...props }: HTMLAttributes<HTMLTableSectionElement>) {
-  return <thead className={cn("bg-surface-100", className)} {...props} />;
+  return <thead className={cn("border-b border-border bg-surface-100/60", className)} {...props} />;
 }
 
 export function TableBody({ className, ...props }: HTMLAttributes<HTMLTableSectionElement>) {
@@ -20,7 +20,7 @@ export function TableBody({ className, ...props }: HTMLAttributes<HTMLTableSecti
 export function TableRow({ className, ...props }: HTMLAttributes<HTMLTableRowElement>) {
   return (
     <tr
-      className={cn("transition-colors hover:bg-surface-100/60", className)}
+      className={cn("transition-colors duration-150 hover:bg-surface-100/70", className)}
       {...props}
     />
   );
@@ -30,7 +30,7 @@ export function TableHeadCell({ className, ...props }: ThHTMLAttributes<HTMLTabl
   return (
     <th
       className={cn(
-        "px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-ink-muted whitespace-nowrap",
+        "px-5 py-3 text-[11px] font-medium uppercase tracking-[0.08em] text-ink-muted whitespace-nowrap",
         className
       )}
       {...props}
@@ -39,5 +39,5 @@ export function TableHeadCell({ className, ...props }: ThHTMLAttributes<HTMLTabl
 }
 
 export function TableCell({ className, ...props }: TdHTMLAttributes<HTMLTableCellElement>) {
-  return <td className={cn("tabular px-4 py-3.5 text-ink align-middle", className)} {...props} />;
+  return <td className={cn("tabular px-5 py-4 text-ink align-middle", className)} {...props} />;
 }

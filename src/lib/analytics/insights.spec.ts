@@ -47,9 +47,9 @@ describe('insight rules', () => {
     const ctx = {
       ...base,
       expenseCategories: [
-        { categoryId: 'c1', name: 'Paper', value: 122, previous: 100, changePct: 22 },
-        { categoryId: 'c2', name: 'Rent', value: 100, previous: 100, changePct: 0 },
-        { categoryId: 'c3', name: 'Ink', value: 114, previous: 100, changePct: 14 },
+        { categoryId: 'c1', name: 'Paper', value: toDecimal('122'), previous: toDecimal('100'), changePct: 22 },
+        { categoryId: 'c2', name: 'Rent', value: toDecimal('100'), previous: toDecimal('100'), changePct: 0 },
+        { categoryId: 'c3', name: 'Ink', value: toDecimal('114'), previous: toDecimal('100'), changePct: 14 },
       ],
     };
     const found = runInsightRules(ctx).insights.find(i => i.id === 'expense_category_spike');
@@ -61,16 +61,16 @@ describe('insight rules', () => {
   it('a falling category is reported as a decrease with a positive tone', () => {
     const out = runInsightRules({
       ...base,
-      expenseCategories: [{ categoryId: 'c1', name: 'Paper', value: 70, previous: 100, changePct: -30 }],
+      expenseCategories: [{ categoryId: 'c1', name: 'Paper', value: toDecimal('70'), previous: toDecimal('100'), changePct: -30 }],
     }).insights.find(i => i.id === 'expense_category_spike');
     expect(out).toMatchObject({ tone: 'positive', message: 'Paper expenses decreased 30% this month.' });
   });
 
   it('best/worst weekday', () => {
-    const weekdays = [1, 2, 3, 4, 5, 6, 7].map(dayOfWeek => ({ dayOfWeek, value: dayOfWeek === 6 ? 900 : dayOfWeek === 2 ? 0 : 100 }));
+    const weekdays = [1, 2, 3, 4, 5, 6, 7].map(dayOfWeek => ({ dayOfWeek, value: toDecimal(dayOfWeek === 6 ? '900' : dayOfWeek === 2 ? '0' : '100') }));
     const found = runInsightRules({ ...base, weekdays }).insights.find(i => i.id === 'best_worst_weekday');
     expect(found?.message).toBe('Saturday is your strongest day for revenue and Tuesday your weakest.');
-    expect(runInsightRules({ ...base, weekdays: weekdays.map(d => ({ ...d, value: 0 })) }).insights.find(i => i.id === 'best_worst_weekday')).toBeUndefined();
+    expect(runInsightRules({ ...base, weekdays: weekdays.map(d => ({ ...d, value: toDecimal('0') })) }).insights.find(i => i.id === 'best_worst_weekday')).toBeUndefined();
   });
 
   it('growing and declining items use the +-20% threshold', () => {

@@ -4,16 +4,22 @@ import {
   deleteCustomer,
   fetchCustomer,
   fetchCustomers,
+  setCustomerActive,
   updateCustomer,
   type CustomerQuery,
 } from "@/services/customers-service";
 import { useToast } from "@/components/ui/toast";
 
-export function useCustomers(query: CustomerQuery) {
+/** `enabled: false` defers the request, e.g. until a drawer is opened. */
+export function useCustomers(
+  query: CustomerQuery,
+  { enabled = true }: { enabled?: boolean } = {}
+) {
   return useQuery({
     queryKey: ["customers", query],
     queryFn: () => fetchCustomers(query),
     placeholderData: (prev) => prev,
+    enabled,
   });
 }
 
@@ -52,12 +58,27 @@ export function useUpdateCustomer() {
   });
 }
 
+export function useSetCustomerActive() {
+  const queryClient = useQueryClient();
+  const { show } = useToast();
+  return useMutation({
+    mutationFn: ({ id, active }: { id: string; active: boolean }) => setCustomerActive(id, active),
+    onSuccess: (_result, { active }) => {
+      queryClient.invalidateQueries({ queryKey: ["customers"] });
+      show({ tone: "info", title: active ? "Customer reactivated" : "Customer deactivated" });
+    },
+    onError: (error: Error) => show({ tone: "danger", title: "Update failed", description: error.message }),
+  });
+}
+
 export function useDeleteCustomer() {
   const queryClient = useQueryClient();
   const { show } = useToast();
   return useMutation({
     mutationFn: deleteCustomer,
-    onSuccess: () => {
+    onSuccess: (_result, id) => {
+      // Drop the deleted customer's detail query first: refetching it would 404.
+      queryClient.removeQueries({ queryKey: ["customers", id] });
       queryClient.invalidateQueries({ queryKey: ["customers"] });
       show({ tone: "info", title: "Customer deleted" });
     },

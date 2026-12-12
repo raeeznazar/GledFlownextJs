@@ -3,23 +3,32 @@ import { z } from 'zod';
 import { EntityStatus, StatusFilter } from '../common/constants';
 import { validationFailed } from '../common/errors';
 
-import { CategoryKind, MAX_NAME_LENGTH, MAX_SORT_ORDER, MIN_NAME_LENGTH } from './constants';
+import {
+  MAX_INITIAL_SUBCATEGORIES,
+  MAX_NAME_LENGTH,
+  MAX_SORT_ORDER,
+  MIN_NAME_LENGTH,
+} from './constants';
 
 const nameField = z.string().trim().min(MIN_NAME_LENGTH).max(MAX_NAME_LENGTH);
 const sortOrderField = z.number().int().min(0).max(MAX_SORT_ORDER);
-const kindField = z.enum([CategoryKind.Income, CategoryKind.Expense]);
+const initialSubcategoriesField = z
+  .array(nameField)
+  .max(MAX_INITIAL_SUBCATEGORIES)
+  .refine(names => new Set(names.map(name => name.toLowerCase())).size === names.length, {
+    message: 'Subcategory names must be unique.',
+  });
 
 /** Unknown keys (id, status, businessId, categoryId, ...) are rejected, never ignored. */
 export const categoryCreateSchema = z.strictObject({
   name: nameField,
-  kind: kindField,
+  subcategories: initialSubcategoriesField.default([]),
   sortOrder: sortOrderField.optional(),
 });
 
 export const categoryUpdateSchema = z
   .strictObject({
     name: nameField.optional(),
-    kind: kindField.optional(),
     sortOrder: sortOrderField.optional(),
   })
   .refine(value => Object.keys(value).length > 0, {
@@ -41,10 +50,10 @@ export const subcategoryUpdateSchema = z
   });
 
 export const categoryListQuerySchema = z.object({
-  kind: kindField.optional(),
   status: z
     .enum([EntityStatus.Active, EntityStatus.Inactive, StatusFilter.All])
-    .default(StatusFilter.All),
+    // Inactive categories and subcategories are hidden unless asked for (status=all|inactive).
+    .default(EntityStatus.Active),
   search: z.string().trim().max(MAX_NAME_LENGTH).optional(),
   // Only "subcategories" is defined; an empty value turns nesting off.
   include: z

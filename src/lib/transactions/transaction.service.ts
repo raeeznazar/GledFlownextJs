@@ -19,6 +19,7 @@ import {
   TransactionStatus,
   TransactionType,
   type TListScope,
+  type TTransactionType,
   type TTransactionStatus,
 } from './constants';
 import { yearInZone } from './date-range';
@@ -56,6 +57,7 @@ import {
 } from './references';
 import {
   countEdits,
+  deleteIdempotencyKeysFor,
   findDetailById,
   countMatching,
   fetchRows,
@@ -72,7 +74,14 @@ import type {
   TListQuery,
   TRefundCreate,
 } from './schemas';
-import { requireScope, resolveScope } from './scope.service';
+import {
+  assertCan,
+  assertCanActOnRow,
+  canRead,
+  isOwnOnly,
+  requireAccess,
+  resolveScope,
+} from './scope.service';
 
 /** TXN-06 response: the new refund plus the original's refreshed status and summary. */
 export interface IRefundResult {
@@ -125,8 +134,8 @@ const outOfRange = (field: string, message: string): ApiError =>
   validationFailed([{ field, code: DetailCode.OutOfRange, message }]);
 
 /** Record scope for mutations: users who can act but cannot view are limited to their own. */
-const mutationScope = (actor: IActor): TListScope =>
-  resolveScope(actor.permissions) ?? ListScope.Own;
+const mutationScope = (actor: IActor, type: TTransactionType): TListScope =>
+  resolveScope(actor.permissions, type) ?? ListScope.Own;
 
 const isVisible = (row: { recordedById: string }, scope: TListScope, userId: string): boolean =>
   scope === ListScope.All || row.recordedById === userId;
@@ -150,6 +159,7 @@ async function buildDetail(host: TOrmHost, id: string, actor: IActor): Promise<T
   return toDetail(row, {
     timeZone: actor.timeZone,
     permissions: actor.permissions,
+    userId: actor.userId,
     refunds,
     editCount,
   });
@@ -172,8 +182,9 @@ export async function listTransactions(
   actor: IActor,
   query: TListQuery,
 ): Promise<{ items: TTransactionListItem[]; meta: IPageMeta }> {
-  const scope = requireScope(actor.permissions);
-  const { filter, sort, applied } = resolveFilters(query, scope, actor.userId, actor.timeZone);
+  const access = requireAccess(actor.permissions, actor.userId);
+  const scope = isOwnOnly(access) ? ListScope.Own : ListScope.All;
+  const { filter, sort, applied } = resolveFilters(query, access, actor.userId, actor.timeZone);
   return paginate(
     {
       page: query.page,
@@ -196,10 +207,10 @@ export async function listTransactions(
 // ---- TXN-03 ---------------------------------------------------------------------------------
 
 export async function getTransaction(actor: IActor, id: string): Promise<TTransactionDetail> {
-  const scope = requireScope(actor.permissions);
+  const access = requireAccess(actor.permissions, actor.userId);
   const row = await findDetailById(db, id);
-  // 404 (not 403) for another user's record under view_own, so ids cannot be probed.
-  if (!row || !isVisible(row, scope, actor.userId)) {
+  // 404 (not 403) for a record the caller may not read, so ids cannot be probed.
+  if (!row || !canRead(access, row)) {
     throw notFound();
   }
   return buildDetail(db, id, actor);
@@ -223,6 +234,7 @@ async function createTransactionCommitted(
   idempotency: IIdempotencyInput,
   input: TIncomeCreate | TExpenseCreate,
 ): Promise<IIdempotentResult<TTransactionDetail>> {
+  assertCan(actor.permissions, input.type, 'Create');
   const context = idempotencyContext(actor, idempotency, input);
   const result = await db.transaction(tx =>
     runIdempotent(tx, context, async () => {
@@ -260,7 +272,6 @@ async function createIncome(
       customerId: input.customerId ?? null,
       paymentMethodId: input.paymentMethodId,
     },
-    TransactionType.Income,
     CHECK_ALL_ACTIVE,
   );
 
@@ -320,13 +331,12 @@ async function createExpense(
   await validateReferences(
     tx,
     {
-      categoryId: input.categoryId,
+      categoryId: input.categoryId ?? null,
       subcategoryId: input.subcategoryId ?? null,
       itemId: null,
       customerId: null,
       paymentMethodId: input.paymentMethodId,
     },
-    TransactionType.Expense,
     CHECK_ALL_ACTIVE,
   );
 
@@ -340,7 +350,7 @@ async function createExpense(
     type: TransactionType.Expense,
     status: TransactionStatus.Completed,
     occurredAt,
-    categoryId: input.categoryId,
+    categoryId: input.categoryId ?? null,
     subcategoryId: input.subcategoryId ?? null,
     itemId: null,
     customerId: null,
@@ -381,7 +391,7 @@ async function createRefundCommitted(
     runIdempotent(tx, context, async () => {
       // 1. Lock the original income so concurrent refunds queue here.
       const original = await lockById(tx, originalId);
-      if (!original || !isVisible(original, mutationScope(actor), actor.userId)) {
+      if (!original || !isVisible(original, mutationScope(actor, original.type), actor.userId)) {
         throw notFound();
       }
       // 2-3. Must be an income that is not cancelled.
@@ -543,9 +553,10 @@ async function editTransactionCommitted(
 ): Promise<TTransactionDetail> {
   return db.transaction(async tx => {
     const row = await lockById(tx, id);
-    if (!row || !isVisible(row, mutationScope(actor), actor.userId)) {
+    if (!row || !isVisible(row, mutationScope(actor, row.type), actor.userId)) {
       throw notFound();
     }
+    assertCanActOnRow(actor.permissions, actor.userId, row, 'Edit');
     if (row.status === TransactionStatus.Cancelled) {
       throw new ApiError(
         409,
@@ -623,6 +634,11 @@ async function assertNotAfterRefunds(tx: TTx, row: TLockedRow, occurredAt: Date)
 }
 
 async function planIncomeEdit(tx: TTx, row: TLockedRow, input: TEditInput): Promise<IEditPlan> {
+  if (input.categoryId === null) {
+    throw validationFailed([
+      { field: 'categoryId', code: DetailCode.Required, message: 'An income needs a category.' },
+    ]);
+  }
   const now = currentTime();
   const next = {
     occurredAt: present(input.occurredAt, row.occurredAt),
@@ -676,7 +692,6 @@ async function planIncomeEdit(tx: TTx, row: TLockedRow, input: TEditInput): Prom
       customerId: next.customerId,
       paymentMethodId: next.paymentMethodId,
     },
-    TransactionType.Income,
     activeChecksFor(changed),
   );
 
@@ -743,7 +758,7 @@ async function planExpenseEdit(tx: TTx, row: TLockedRow, input: TEditInput): Pro
   const now = currentTime();
   const next = {
     occurredAt: present(input.occurredAt, row.occurredAt),
-    categoryId: present(input.categoryId, row.categoryId as string),
+    categoryId: present<string | null>(input.categoryId, row.categoryId),
     subcategoryId: present(input.subcategoryId, row.subcategoryId),
     payeeName: present(input.payeeName, row.payeeName),
     amount: toDecimal(present(input.amount, row.total)),
@@ -770,7 +785,6 @@ async function planExpenseEdit(tx: TTx, row: TLockedRow, input: TEditInput): Pro
       customerId: null,
       paymentMethodId: next.paymentMethodId,
     },
-    TransactionType.Expense,
     activeChecksFor(changed),
   );
   const amount = formatMoney(next.amount);
@@ -843,9 +857,10 @@ async function cancelTransactionCommitted(
 ): Promise<TTransactionDetail> {
   return db.transaction(async tx => {
     const peek = await tx.orm.public.Transaction.where({ id }).first();
-    if (!peek || !isVisible(peek, mutationScope(actor), actor.userId)) {
+    if (!peek || !isVisible(peek, mutationScope(actor, peek.type), actor.userId)) {
       throw notFound();
     }
+    assertCanActOnRow(actor.permissions, actor.userId, peek, 'Cancel');
     // Lock order is always original -> child, matching the refund flow, so no deadlocks.
     const original =
       peek.type === TransactionType.Refund && peek.originalTransactionId
@@ -920,6 +935,86 @@ async function cancelTransactionCommitted(
   });
 }
 
+// ---- TXN-07 ---------------------------------------------------------------------------------
+
+/**
+ * Permanent delete (admin). An income with active refunds is refused: cancel or delete those
+ * refunds first. Cancelled refunds no longer count toward anything, so they are removed with
+ * their income, and the idempotency keys of every deleted create are dropped with them.
+ */
+async function deleteTransactionCommitted(
+  actor: IActor,
+  audit: IAuditContext,
+  id: string,
+): Promise<{ id: string; referenceNo: string }> {
+  return db.transaction(async tx => {
+    const peek = await tx.orm.public.Transaction.where({ id }).first();
+    // Deliberately uses the view scope: `*:delete` depends on `*:view_*` in the catalog, but
+    // legacy roles may hold delete without view. mutationScope then falls back to own-only, so
+    // a delete never reaches a record the caller could not see.
+    if (!peek || !isVisible(peek, mutationScope(actor, peek.type), actor.userId)) {
+      throw notFound();
+    }
+    assertCan(actor.permissions, peek.type, 'Delete');
+    // Same lock order as cancel (original -> child) so concurrent writes cannot deadlock.
+    const original =
+      peek.type === TransactionType.Refund && peek.originalTransactionId
+        ? await lockById(tx, peek.originalTransactionId)
+        : null;
+    const row = await lockById(tx, id);
+    if (!row) {
+      throw notFound();
+    }
+    await assertBusinessDayOpen(tx, row.occurredAt, actor.timeZone);
+    const children = await tx.orm.public.Transaction.where({ originalTransactionId: id }).all();
+    if (children.some(child => child.status !== TransactionStatus.Cancelled)) {
+      throw new ApiError(
+        409,
+        ErrorCode.TransactionHasRefunds,
+        'Cancel or delete the active refunds of this transaction first.',
+      );
+    }
+    const cancelledRefundIds = children.map(child => child.id);
+    if (cancelledRefundIds.length > 0) {
+      await tx.orm.public.Transaction.where({ originalTransactionId: id }).deleteAll();
+    }
+
+    await tx.orm.public.Transaction.where({ id }).delete();
+    await deleteIdempotencyKeysFor(tx, [id, ...cancelledRefundIds]);
+
+    const metadata: Record<string, unknown> = {
+      type: row.type,
+      status: row.status,
+      total: row.total,
+    };
+    if (cancelledRefundIds.length > 0) {
+      metadata['deletedCancelledRefundIds'] = cancelledRefundIds;
+    }
+    if (original) {
+      metadata['originalTransactionId'] = original.id;
+      // A cancelled original stays cancelled: recomputing would flip it back to completed.
+      if (original.status !== TransactionStatus.Cancelled) {
+        // The original's refunded amount and status follow its remaining active refunds.
+        const { refundedAmount } = await sumActiveRefunds(tx, original.id);
+        const status = statusForRefunds(toDecimal(original.total), refundedAmount);
+        await tx.orm.public.Transaction.where({ id: original.id }).update({
+          refundedAmount: formatMoney(refundedAmount),
+          status,
+        });
+        metadata['originalStatus'] = status;
+      }
+    }
+    await recordTransactionAudit(tx, audit, {
+      action: TransactionAuditAction.Deleted,
+      entityId: id,
+      entityLabel: row.referenceNo,
+      changes: {},
+      metadata,
+    });
+    return { id, referenceNo: row.referenceNo };
+  });
+}
+
 // ---- Dashboard cache ------------------------------------------------------------------------
 // DSH-01 is cached for 30 s; every committed transaction write drops those summaries so the
 // next read recomputes (failed/rolled-back writes throw before reaching the invalidation).
@@ -938,3 +1033,4 @@ export const createTransaction = invalidating(createTransactionCommitted);
 export const createRefund = invalidating(createRefundCommitted);
 export const editTransaction = invalidating(editTransactionCommitted);
 export const cancelTransaction = invalidating(cancelTransactionCommitted);
+export const deleteTransaction = invalidating(deleteTransactionCommitted);

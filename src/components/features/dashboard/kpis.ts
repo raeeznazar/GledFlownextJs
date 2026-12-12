@@ -1,18 +1,17 @@
-import Decimal from 'decimal.js';
-
 import type { DashboardMetric, DashboardSummary } from '@/types/analytics';
 
 export interface IKpi {
   readonly label: string;
-  readonly value: number;
-  readonly change: number;
+  /** Decimal string; formatted by KpiCard. */
+  readonly value: string;
+  /** Percentage change, or null when there is nothing to compare against. */
+  readonly change: number | null;
 }
 
-/** Decimal-string money to the number KpiCard formats; display boundary only. */
 const toKpi = (label: string, metric: DashboardMetric): IKpi => ({
   label,
-  value: new Decimal(metric.value).toNumber(),
-  change: metric.changePct ?? 0,
+  value: metric.value,
+  change: metric.changePct ?? null,
 });
 
 /**

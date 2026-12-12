@@ -11,7 +11,7 @@ import { db } from '@/prisma/db';
 import { GET as txnList } from '../transactions/route';
 import { POST as deactivatePost } from './[customerId]/deactivate/route';
 import { POST as reactivatePost } from './[customerId]/reactivate/route';
-import { GET as detailGet, PATCH as patchHandler } from './[customerId]/route';
+import { DELETE as deleteHandler, GET as detailGet, PATCH as patchHandler } from './[customerId]/route';
 import { GET as listGet, POST as createPost } from './route';
 
 // Integration: real database + real JWT sessions. Requires a MIGRATED and SEEDED *test*
@@ -84,6 +84,8 @@ SUITE('Customers API (CUS-01..CUS-06)', () => {
     call(detailGet as THandler, 'GET', { token, id });
   const patch = (id: string, body: unknown, token = admin): Promise<IResult> =>
     call(patchHandler as THandler, 'PATCH', { token, body, id });
+  const remove = (id: string, token = admin): Promise<IResult> =>
+    call(deleteHandler as THandler, 'DELETE', { token, id });
   const deactivate = (id: string, token = admin): Promise<IResult> =>
     call(deactivatePost as THandler, 'POST', { token, id });
   const reactivate = (id: string, token = admin): Promise<IResult> =>
@@ -127,7 +129,7 @@ SUITE('Customers API (CUS-01..CUS-06)', () => {
     [admin, adminId] = await makeUser('Admin');
     [staff, staffId] = await makeUser('Staff');
     paymentMethodId = (await db.orm.public.PaymentMethod.create({ name: n('PM'), code: `pm_${tag.replace(/[^a-z0-9]/gi, '').toLowerCase()}` })).id;
-    categoryId = (await db.orm.public.Category.create({ name: n('Cat'), kind: 'income' })).id;
+    categoryId = (await db.orm.public.Category.create({ name: n('Cat') })).id;
   });
 
   describe('authorization', () => {
@@ -258,6 +260,7 @@ SUITE('Customers API (CUS-01..CUS-06)', () => {
       expect(d.createdBy).toEqual({ id: adminId, name: `Admin ${tag}` });
       expect(d).toHaveProperty('notes');
       expect(d).toHaveProperty('createdAt');
+      expect(d.allowedActions).toEqual(['edit', 'deactivate', 'delete']);
       const row = (await list(`?search=${encodeURIComponent(`Stats ${tag} A`)}`)).json.data[0];
       expect(row.stats).toEqual(d.stats);
       expect(row).not.toHaveProperty('notes');
@@ -329,6 +332,15 @@ SUITE('Customers API (CUS-01..CUS-06)', () => {
   });
 
   describe('CUS-04 update', () => {
+    it('sets, returns and clears company', async () => {
+      const id = await mkCustomer('Company');
+      const set = await patch(id, { company: '  Acme Traders ' });
+      expect(set.status).toBe(200);
+      expect(set.json.data.company).toBe('Acme Traders');
+      const cleared = await patch(id, { company: '' });
+      expect(cleared.json.data.company).toBeNull();
+    });
+
     it('updates supplied fields only, clears with null, audits old/new', async () => {
       const id = await mkCustomer('Edit', { phone: `+9195${phoneSeed}4`.slice(0, 13), email: 'e@example.test', notes: 'keep' });
       const res = await patch(id, { name: n('Edited'), email: 'NEW@example.test' });
@@ -369,6 +381,7 @@ SUITE('Customers API (CUS-01..CUS-06)', () => {
       const off = await deactivate(id);
       expect(off.status).toBe(200);
       expect(off.json.data.status).toBe('inactive');
+      expect(off.json.data.allowedActions).toEqual(['edit', 'reactivate', 'delete']);
       const repeat = await deactivate(id);
       expect(repeat.status).toBe(409);
       expect(repeat.json.error.code).toBe('CUSTOMER_ALREADY_INACTIVE');
@@ -420,6 +433,33 @@ SUITE('Customers API (CUS-01..CUS-06)', () => {
       expect(asStaff.json.data.map((r: { total: string }) => r.total)).toEqual(['20.00']);
       // customer:view alone never widens transaction scope.
       expect(asStaff.json.meta.scope).toBe('own');
+    });
+  });
+
+  describe('CUS-07 delete (admin only)', () => {
+    it('is refused without customer:delete', async () => {
+      const id = await mkCustomer('NoDelete');
+      expect((await remove(id, staff)).status).toBe(403);
+      expect((await detail(id)).status).toBe(200);
+    });
+
+    it('deletes an unused customer and audits it', async () => {
+      const id = await mkCustomer('Unused');
+      const res = await remove(id);
+      expect(res.status).toBe(200);
+      expect((await detail(id)).status).toBe(404);
+      const logs = await db.orm.public.AuditLog.where({ entityId: id, action: 'customer.deleted' }).all();
+      expect(logs).toHaveLength(1);
+      expect((await remove(id)).status).toBe(404);
+    });
+
+    it('refuses a customer with transactions and keeps it', async () => {
+      const id = await mkCustomer('Used');
+      await mkTxn({ type: 'income', total: '10.00', customerId: id, occurredAt: new Date().toISOString() });
+      const res = await remove(id);
+      expect(res.status).toBe(409);
+      expect(res.json.error.code).toBe('CUSTOMER_IN_USE');
+      expect((await detail(id)).status).toBe(200);
     });
   });
 });

@@ -11,13 +11,14 @@ const orm = vi.hoisted(() => {
     closingQuery: chain,
     existingClosing: vi.fn(),
     createClosing: vi.fn(),
-    createTotal: vi.fn(),
+    createTotals: vi.fn(),
     allMethods: vi.fn(),
     settingsFirst: vi.fn(),
   };
 });
 const collection = vi.hoisted(() => ({ getCollection: vi.fn() }));
 const audit = vi.hoisted(() => ({ recordAudit: vi.fn() }));
+const guard = vi.hoisted(() => ({ lockBusinessDay: vi.fn() }));
 
 vi.mock('@/prisma/db', () => {
   const host = {
@@ -31,7 +32,7 @@ vi.mock('@/prisma/db', () => {
               : { first: orm.existingClosing },
           create: orm.createClosing,
         },
-        DayClosingPaymentMethodTotal: { create: orm.createTotal },
+        DayClosingPaymentMethodTotal: { createAndCount: orm.createTotals },
         PaymentMethod: { all: orm.allMethods },
         BusinessSettings: { first: orm.settingsFirst },
       },
@@ -41,6 +42,7 @@ vi.mock('@/prisma/db', () => {
 });
 vi.mock('../analytics/collection', () => collection);
 vi.mock('../common/audit.service', () => audit);
+vi.mock('./guard', () => ({ lockBusinessDay: guard.lockBusinessDay }));
 
 import type { IAuditContext } from '../common/audit.service';
 import { toDecimal } from '../transactions/money';
@@ -138,10 +140,38 @@ describe('closeDay', () => {
 
   it('snapshots one total per payment method', async () => {
     await closeDay(actor, context, { closingDate: '2026-12-10', actualCash: '100.00' }, now);
-    expect(orm.createTotal).toHaveBeenCalledTimes(2);
-    expect(orm.createTotal).toHaveBeenCalledWith(
+    expect(orm.createTotals).toHaveBeenCalledTimes(1);
+    const rows = orm.createTotals.mock.calls[0]?.[0] as Array<Record<string, unknown>>;
+    expect(rows).toHaveLength(2);
+    expect(rows).toContainEqual(
       expect.objectContaining({ paymentMethodId: 'pm-upi', expectedAmount: '30.00' }),
     );
+  });
+
+  it('takes the exclusive day lock before reading or writing', async () => {
+    await closeDay(actor, context, { closingDate: '2026-12-10', actualCash: '100.00' }, now);
+    expect(guard.lockBusinessDay).toHaveBeenCalledWith(
+      expect.anything(),
+      '2026-12-10',
+      'exclusive',
+    );
+    expect(guard.lockBusinessDay.mock.invocationCallOrder[0]).toBeLessThan(
+      orm.createClosing.mock.invocationCallOrder[0] as number,
+    );
+  });
+
+  it('fails with 500 BUSINESS_SETTINGS_MISSING instead of defaulting the currency', async () => {
+    orm.settingsFirst.mockResolvedValue(null);
+    await expect(
+      closeDay(actor, context, { closingDate: '2026-12-10', actualCash: '100.00' }, now),
+    ).rejects.toMatchObject({ status: 500, code: 'BUSINESS_SETTINGS_MISSING' });
+  });
+
+  it('reports a conflict when the saved closing cannot be read back', async () => {
+    orm.closingFirst.mockResolvedValue(null);
+    await expect(
+      closeDay(actor, context, { closingDate: '2026-12-10', actualCash: '100.00' }, now),
+    ).rejects.toMatchObject({ status: 409, code: DayClosingErrorCode.DayClosingConflict });
   });
 
   it('drops a reason when there is no variance and audits the closing', async () => {

@@ -1,11 +1,7 @@
 export type TransactionType = "income" | "expense";
 
 /** Transaction lifecycle status (TXN-01 `status`). */
-export type TransactionStatus =
-  | "completed"
-  | "partially_refunded"
-  | "refunded"
-  | "cancelled";
+export type TransactionStatus = "completed" | "partially_refunded" | "refunded" | "cancelled";
 
 export interface Transaction {
   id: string;
@@ -15,9 +11,11 @@ export interface Transaction {
   customerName: string;
   categoryId: string;
   categoryName: string;
+  subCategoryName?: string;
   type: TransactionType;
   status?: TransactionStatus;
-  amount: number;
+  /** Decimal string, never a JS number. */
+  amount: string;
   note?: string;
   createdAt: string;
 }
@@ -30,22 +28,30 @@ export interface Customer {
   company?: string;
   address?: string;
   notes?: string;
-  totalSpent: number;
+  /** Decimal string, never a JS number. */
+  totalSpent: string;
   totalOrders: number;
   lastOrderAt: string | null;
   status: "active" | "inactive";
   createdAt: string;
+  /** Only on the detail response: what the caller may do with this customer. */
+  allowedActions?: CustomerAction[];
 }
+
+export type CustomerAction = "edit" | "deactivate" | "reactivate" | "delete";
 
 export interface Category {
   id: string;
   name: string;
-  type: TransactionType;
   status: "active" | "inactive";
   sortOrder: number;
   subcategories: Subcategory[];
   createdAt: string;
+  /** What the caller may do with this category (permission and current status). */
+  allowedActions?: CategoryAction[];
 }
+
+export type CategoryAction = "edit" | "deactivate" | "reactivate" | "delete";
 
 export interface Subcategory {
   id: string;
@@ -53,6 +59,27 @@ export interface Subcategory {
   sortOrder: number;
   status: "active" | "inactive";
 }
+
+/** A subcategory in the category detail: `removable` is false while records reference it. */
+export interface SubcategoryWithUsage extends Subcategory {
+  transactionCount: number;
+  itemCount: number;
+  removable: boolean;
+}
+
+export interface CategoryDetail extends Omit<Category, "subcategories"> {
+  subcategories: SubcategoryWithUsage[];
+  usage: {
+    transactionCount: number;
+    itemCount: number;
+    activeSubcategoryCount: number;
+    lastUsedAt: string | null;
+    /** True when nothing references the category, so it can be deleted. */
+    removable: boolean;
+  };
+}
+
+export type CategoryStatusFilter = "active" | "inactive" | "all";
 
 export interface StaffRoleRef {
   id: string;
@@ -71,6 +98,17 @@ export interface StaffUser {
   status: "active" | "inactive";
   lastActiveAt: string | null;
   createdAt: string;
+}
+
+/** USR-03 detail: the list fields plus audit and the effective permission keys. */
+export interface StaffDetail extends StaffUser {
+  mustChangePassword: boolean;
+  createdBy: { id: string; name: string } | null;
+  updatedAt: string;
+  deactivatedAt: string | null;
+  deactivatedBy: { id: string; name: string } | null;
+  deactivationReason: string | null;
+  permissions: string[];
 }
 
 /** ROL-01 entry (only the fields the staff screens use). */

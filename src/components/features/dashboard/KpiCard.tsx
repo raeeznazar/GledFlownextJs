@@ -7,19 +7,25 @@ export function KpiCard({
   change,
 }: {
   label: string;
-  value: number;
-  change: number;
+  value: string;
+  change: number | null;
 }) {
-  const positive = change >= 0;
+  const positive = change !== null && change >= 0;
   return (
-    <div className="flex flex-1 min-w-[150px] flex-col gap-2 rounded-[var(--radius-md)] border border-border bg-card p-5 shadow-sm">
-      <p className="text-body-sm font-medium text-ink-muted">{label}</p>
-      <div className="flex items-baseline justify-between gap-2">
-        <p className="tabular text-h2 text-ink whitespace-nowrap">{formatCurrency(value)}</p>
-        <Badge tone={positive ? "success" : "danger"} className="shrink-0">
-          {positive ? "+" : ""}
-          {change}%
-        </Badge>
+    <div className="flex min-w-[200px] flex-1 flex-col gap-4 rounded-[var(--radius-lg)] border border-border bg-card p-6 shadow-sm transition-[transform,box-shadow] duration-200 ease-[var(--ease-out)] hover:-translate-y-0.5 hover:shadow-md">
+      <p className="text-label text-ink-muted">{label}</p>
+      <div className="flex flex-col items-start gap-2">
+        <p className="tabular text-[30px] font-semibold leading-9 tracking-[-0.03em] text-ink whitespace-nowrap">{formatCurrency(value)}</p>
+        {change === null ? (
+          <Badge tone="neutral" className="shrink-0">
+            No change data
+          </Badge>
+        ) : (
+          <Badge tone={positive ? "success" : "danger"} className="shrink-0">
+            {positive ? "+" : ""}
+            {change}%
+          </Badge>
+        )}
       </div>
     </div>
   );

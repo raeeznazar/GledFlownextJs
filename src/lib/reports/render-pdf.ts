@@ -154,8 +154,9 @@ export function renderPdf(report: IReportDocument): Uint8Array {
   table(b, SUMMARY_COLUMNS, summaryRows(report.summary));
   for (const section of report.sections) {
     heading(b, section.title);
-    if (section.unavailable) {
-      text(b, fit(section.unavailable.message, CONTENT_W * 1.9), MARGIN, FONT);
+    const notice = section.unavailable?.message ?? section.truncated?.message;
+    if (notice) {
+      text(b, fit(notice, CONTENT_W * 1.9), MARGIN, FONT);
       b.y -= ROW_H;
     }
     table(b, section.columns, section.rows);

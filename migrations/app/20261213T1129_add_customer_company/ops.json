@@ -1,0 +1,62 @@
+[
+  {
+    "id": "column.public.customers.company",
+    "label": "Add column \"company\" to \"customers\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "company",
+        "table": "customers"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"company\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "customers",
+          "company"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"company\" on \"customers\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"company\"",
+        "sql": "ALTER TABLE \"public\".\"customers\" ADD COLUMN \"company\" character varying(120)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"company\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "customers",
+          "company"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"company\" on \"customers\""
+        }
+      },
+      {
+        "description": "verify column \"company\" has type \"character varying(120)\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "customers",
+          "company",
+          "character varying(120)"
+        ]
+      }
+    ]
+  }
+]

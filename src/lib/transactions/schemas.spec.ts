@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { exportQuerySchema, isValidDateBoundary, isValidIsoDateTime, listQuerySchema } from './schemas';
-import { incomeCreateSchema } from './schemas';
+import { expenseCreateSchema, incomeCreateSchema } from './schemas';
 
 const UUID = '0197a3c2-7b1e-7a3a-8f0e-1c2d3e4f5a6b';
 const parse = (query: Record<string, string | undefined>): ReturnType<typeof listQuerySchema.safeParse> =>
@@ -112,5 +112,19 @@ describe('occurredAt', () => {
 
   it('rejects an impossible date-time', () => {
     expect(incomeCreateSchema.safeParse({ ...base, occurredAt: '2026-02-30T10:00:00Z' }).success).toBe(false);
+  });
+});
+
+describe('expenseCreateSchema', () => {
+  const base = { type: 'expense', amount: '120.00', paymentMethodId: UUID };
+
+  it('accepts an expense with no category or subcategory', () => {
+    expect(expenseCreateSchema.safeParse(base).success).toBe(true);
+    expect(expenseCreateSchema.safeParse({ ...base, categoryId: null, subcategoryId: null }).success).toBe(true);
+  });
+
+  it('still requires a positive amount', () => {
+    expect(expenseCreateSchema.safeParse({ ...base, amount: '0' }).success).toBe(false);
+    expect(expenseCreateSchema.safeParse({ ...base, amount: undefined }).success).toBe(false);
   });
 });

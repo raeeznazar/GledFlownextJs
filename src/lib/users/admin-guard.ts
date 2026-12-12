@@ -1,6 +1,7 @@
 import { and, or } from "@prisma/orm-postgres/orm-client";
 
 import { resolveEffectivePermissionKeys } from "@/lib/auth/permissions";
+import type { TTx } from "@/lib/common/db-helpers";
 import type { db } from "@/prisma/db";
 
 // `IN ()` is invalid SQL, so an empty id list is replaced by an id that matches no row.
@@ -53,4 +54,20 @@ export async function isLastActiveHolderOfPermission(
   }
 
   return holderIds.length === 1 && holderIds[0] === candidateUserId;
+}
+
+/**
+ * Serialises every change that could remove a holder of `permissionKey` for the rest of the
+ * transaction (advisory lock), so two admins removing each other cannot both pass the
+ * last-holder check. Call it before `isLastActiveHolderOfPermission` inside the transaction.
+ */
+export async function lockPermissionHolders(tx: TTx, permissionKey: string): Promise<void> {
+  const lockName = `permission-holders:${permissionKey}`;
+  await tx.query(
+    tx.raw
+      .sql`SELECT 1 AS locked
+        FROM (SELECT pg_advisory_xact_lock(hashtext(${lockName}))) AS lock_row`
+      .returnsRow({ locked: "pg/int4@1" })
+      .build()
+  );
 }

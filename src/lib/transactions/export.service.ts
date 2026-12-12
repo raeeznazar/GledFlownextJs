@@ -10,7 +10,7 @@ import type { IActor } from '../common/http';
 import { logger } from '../logger';
 
 import { recordTransactionAudit } from './audit';
-import { ErrorCode, TransactionAuditAction } from './constants';
+import { ErrorCode, ListScope, TransactionAuditAction } from './constants';
 import { todayInZone, toZonedIso } from './date-range';
 import { resolveFilters } from './filters';
 import { formatMoney, formatQuantity } from './money';
@@ -26,7 +26,7 @@ import {
   type TTransactionRow,
 } from './repository';
 import type { TExportQuery } from './schemas';
-import { requireScope } from './scope.service';
+import { isOwnOnly, requireAccess } from './scope.service';
 
 const COLUMNS = [
   'Reference No',
@@ -281,8 +281,9 @@ export async function prepareExport(
   query: TExportQuery,
   signal?: AbortSignal,
 ): Promise<IExportPlan> {
-  const scope = requireScope(actor.permissions);
-  const { filter, sort, applied } = resolveFilters(query, scope, actor.userId, actor.timeZone);
+  const access = requireAccess(actor.permissions, actor.userId);
+  const scope = isOwnOnly(access) ? ListScope.Own : ListScope.All;
+  const { filter, sort, applied } = resolveFilters(query, access, actor.userId, actor.timeZone);
 
   const rowCount = await countMatching(db, filter);
   const max = readTransactionConfig().exportMaxRows;

@@ -76,7 +76,23 @@ const moneyOrNull = (value: TDecimal | null): string | null =>
   value === null ? null : formatMoney(value);
 
 /** Wire shape of one ANL-04 row. */
-export function toItemRowJson(metrics: IItemMetrics): Record<string, unknown> {
+export interface IItemRowJson {
+  readonly item: {
+    readonly id: string | null;
+    readonly name: string;
+    readonly itemType: string | null;
+    readonly category: string | null;
+  };
+  readonly quantity: string;
+  readonly netRevenue: string;
+  readonly cost: string | null;
+  readonly profit: string | null;
+  readonly marginPct: number | null;
+  readonly revenueSharePct: number | null;
+  readonly growthPct: number | null;
+}
+
+export function toItemRowJson(metrics: IItemMetrics): IItemRowJson {
   return {
     item: {
       id: metrics.itemId,

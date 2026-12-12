@@ -2,7 +2,7 @@ import { REDACTED, SENSITIVE_KEY } from './constants';
 
 const MAX_DEPTH = 8;
 
-/** Deep copy with every sensitive-looking key's value replaced; also guards against deep nesting. */
+/** Deep copy with every sensitive-looking key's value replaced; also guards deep nesting. */
 export function redact(value: unknown, depth = 0): unknown {
   if (value === null || typeof value !== 'object') {
     return value;

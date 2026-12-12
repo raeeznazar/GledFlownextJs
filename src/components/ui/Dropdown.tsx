@@ -4,6 +4,7 @@ import {
   useEffect,
   useRef,
   useState,
+  type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
 } from "react";
 import { cn } from "@/lib/utils";
@@ -27,6 +28,39 @@ export interface DropdownProps {
 export function Dropdown({ trigger, items, align = "right", label }: DropdownProps) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  const close = (returnFocus: boolean) => {
+    setOpen(false);
+    if (returnFocus) triggerRef.current?.focus();
+  };
+
+  const focusItem = (index: number) => {
+    const nodes = menuRef.current?.querySelectorAll<HTMLButtonElement>(
+      '[role="menuitem"]:not(:disabled)'
+    );
+    if (!nodes || nodes.length === 0) return;
+    nodes[(index + nodes.length) % nodes.length]?.focus();
+  };
+
+  const onMenuKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    const nodes = Array.from(
+      menuRef.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)') ?? []
+    );
+    const current = nodes.indexOf(document.activeElement as HTMLButtonElement);
+    if (e.key === "ArrowDown") focusItem(current + 1);
+    else if (e.key === "ArrowUp") focusItem(current < 0 ? -1 : current - 1);
+    else if (e.key === "Home") focusItem(0);
+    else if (e.key === "End") focusItem(-1);
+    else if (e.key === "Tab") close(false);
+    else return;
+    if (e.key !== "Tab") e.preventDefault();
+  };
+
+  useEffect(() => {
+    if (open) focusItem(0);
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -34,7 +68,7 @@ export function Dropdown({ trigger, items, align = "right", label }: DropdownPro
       if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key === "Escape") close(true);
     };
     document.addEventListener("mousedown", onClick);
     document.addEventListener("keydown", onKey);
@@ -46,14 +80,32 @@ export function Dropdown({ trigger, items, align = "right", label }: DropdownPro
 
   return (
     <div ref={ref} className="relative inline-block">
-      <button type="button" onClick={() => setOpen((o) => !o)} aria-haspopup="menu" aria-expanded={open} aria-label={label} className="rounded-full">
+      <button
+        ref={triggerRef}
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowDown" && !open) {
+            e.preventDefault();
+            setOpen(true);
+          }
+        }}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={label}
+        className="rounded-full"
+      >
         {trigger}
       </button>
       {open && (
         <div
+          ref={menuRef}
           role="menu"
+          aria-label={label}
+          onKeyDown={onMenuKeyDown}
           className={cn(
-            "absolute z-40 mt-2 min-w-[180px] overflow-hidden rounded-[var(--radius-md)] border border-border bg-card shadow-md py-1",
+            "absolute z-40 mt-2 min-w-[180px] overflow-hidden py-1 shadow-md",
+            "rounded-[var(--radius-md)] border border-border bg-card",
             align === "right" ? "right-0" : "left-0"
           )}
         >
@@ -65,7 +117,7 @@ export function Dropdown({ trigger, items, align = "right", label }: DropdownPro
               disabled={item.disabled}
               onClick={() => {
                 item.onSelect();
-                setOpen(false);
+                close(true);
               }}
               className={cn(
                 "flex w-full items-center gap-2.5 px-3.5 py-2.5 text-left text-body-sm transition-colors",

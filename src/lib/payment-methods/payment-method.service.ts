@@ -25,7 +25,11 @@ import {
   listPaymentMethodsPage,
   lockPaymentMethod,
 } from './repository';
-import type { TPaymentMethodCreate, TPaymentMethodListQuery, TPaymentMethodUpdate } from './schemas';
+import type {
+  TPaymentMethodCreate,
+  TPaymentMethodListQuery,
+  TPaymentMethodUpdate,
+} from './schemas';
 
 /** Runs a mutation and maps a lost unique-index race (past the pre-check) to the documented 409. */
 async function mutate<TResult>(work: () => Promise<TResult>): Promise<TResult> {
@@ -185,13 +189,19 @@ async function setStatus(
 }
 
 /** PAY-04 — deactivate (never deletes; history keeps the method, new transactions refuse it). */
-export async function deactivatePaymentMethod(audit: IAuditContext, id: string) {
+export async function deactivatePaymentMethod(
+  audit: IAuditContext,
+  id: string,
+): Promise<{ id: string; isActive: false; deactivatedAt: string }> {
   const saved = await setStatus(audit, id, EntityStatus.Inactive);
   return { id: saved.id, isActive: false, deactivatedAt: saved.updatedAt.toISOString() };
 }
 
 /** PAY-05 — reactivate the same row (never creates a new method). */
-export async function reactivatePaymentMethod(audit: IAuditContext, id: string) {
+export async function reactivatePaymentMethod(
+  audit: IAuditContext,
+  id: string,
+): Promise<{ id: string; isActive: true; reactivatedAt: string }> {
   const saved = await setStatus(audit, id, EntityStatus.Active);
   return { id: saved.id, isActive: true, reactivatedAt: saved.updatedAt.toISOString() };
 }

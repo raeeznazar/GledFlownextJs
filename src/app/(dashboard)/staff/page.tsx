@@ -1,5 +1,7 @@
 'use client';
 
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { Plus } from 'lucide-react';
 import { PageHeader } from '@/components/layout/PageHeader';
@@ -23,6 +25,7 @@ import { formatDate } from '@/lib/utils';
 import type { StaffUser } from '@/types';
 
 export default function StaffPage() {
+  const router = useRouter();
   const { data: staff, isLoading, isError, refetch } = useStaff();
   const setActive = useSetStaffActive();
   const [addOpen, setAddOpen] = useState(false);
@@ -74,11 +77,21 @@ export default function StaffPage() {
               </TableRow>
             ) : staff?.length ? (
               staff.map(s => (
-                <TableRow key={s.id}>
+                <TableRow
+                  key={s.id}
+                  className="cursor-pointer"
+                  onClick={() => router.push(`/staff/${s.id}`)}
+                >
                   <TableCell>
                     <div className="flex items-center gap-3">
                       <Avatar name={s.name} size="sm" />
-                      <span className="font-semibold">{s.name}</span>
+                      <Link
+                        href={`/staff/${s.id}`}
+                        onClick={e => e.stopPropagation()}
+                        className="font-semibold hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)]"
+                      >
+                        {s.name}
+                      </Link>
                     </div>
                   </TableCell>
                   <TableCell className="text-ink">{s.role.name}</TableCell>
@@ -89,7 +102,10 @@ export default function StaffPage() {
                   </TableCell>
                   <TableCell className="text-ink-muted">{formatDate(s.createdAt)}</TableCell>
                   <TableCell>
-                    <div className="flex justify-end gap-4 text-body-sm font-semibold text-brand">
+                    <div
+                      className="flex justify-end gap-4 text-body-sm font-semibold text-brand"
+                      onClick={e => e.stopPropagation()}
+                    >
                       <button
                         className={`rounded-[var(--radius-sm)] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ring)] ${
                           s.status === 'active'

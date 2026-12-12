@@ -38,9 +38,25 @@ export const TransactionPermission = {
   ViewOwn: 'transaction:view_own',
   ViewAll: 'transaction:view_all',
   Create: 'transaction:create',
-  Edit: 'transaction:edit',
-  Cancel: 'transaction:cancel',
+  Refund: 'transaction:refund',
+  EditOwn: 'transaction:edit_own',
+  EditAll: 'transaction:edit_all',
+  CancelOwn: 'transaction:cancel_own',
+  CancelAll: 'transaction:cancel_all',
+  Delete: 'transaction:delete',
   Export: 'transaction:export',
+} as const;
+
+/** Expenses have their own permissions; incomes and refunds keep the `transaction:*` ones. */
+export const ExpensePermission = {
+  ViewOwn: 'expense:view_own',
+  ViewAll: 'expense:view_all',
+  Create: 'expense:create',
+  EditOwn: 'expense:edit_own',
+  EditAll: 'expense:edit_all',
+  CancelOwn: 'expense:cancel_own',
+  CancelAll: 'expense:cancel_all',
+  Delete: 'expense:delete',
 } as const;
 
 export const ListScope = {
@@ -59,6 +75,7 @@ export const TransactionAuditAction = {
   Created: 'transaction.created',
   Updated: 'transaction.updated',
   Cancelled: 'transaction.cancelled',
+  Deleted: 'transaction.deleted',
   RefundCreated: 'refund.created',
   RefundCancelled: 'refund.cancelled',
   /** Written when an export starts (intent + expected row count). */
@@ -72,7 +89,6 @@ export const ErrorCode = {
   IdempotencyKeyRequired: 'IDEMPOTENCY_KEY_REQUIRED',
   IdempotencyKeyReused: 'IDEMPOTENCY_KEY_REUSED',
   UseRefundEndpoint: 'USE_REFUND_ENDPOINT',
-  CategoryKindMismatch: 'CATEGORY_KIND_MISMATCH',
   SubcategoryNotInCategory: 'SUBCATEGORY_NOT_IN_CATEGORY',
   ReferenceInactive: 'REFERENCE_INACTIVE',
   TransactionNotFound: 'TRANSACTION_NOT_FOUND',
@@ -80,6 +96,7 @@ export const ErrorCode = {
   TransactionCancelled: 'TRANSACTION_CANCELLED',
   TransactionAlreadyCancelled: 'TRANSACTION_ALREADY_CANCELLED',
   TransactionHasActiveRefunds: 'TRANSACTION_HAS_ACTIVE_REFUNDS',
+  TransactionHasRefunds: 'TRANSACTION_HAS_REFUNDS',
   TotalBelowRefunded: 'TOTAL_BELOW_REFUNDED',
   RefundOriginalNotIncome: 'REFUND_ORIGINAL_NOT_INCOME',
   RefundOriginalCancelled: 'REFUND_ORIGINAL_CANCELLED',
@@ -110,7 +127,7 @@ export const DatePreset = {
 export type TDatePreset = (typeof DatePreset)[keyof typeof DatePreset];
 
 export const IDEMPOTENCY_HEADER = 'Idempotency-Key';
-export const MAX_REMARKS_LENGTH = 500;
+export const MAX_REMARKS_LENGTH = 2000;
 export const MAX_PAYEE_LENGTH = 120;
 export const MIN_REASON_LENGTH = 3;
 export const MAX_REASON_LENGTH = 500;

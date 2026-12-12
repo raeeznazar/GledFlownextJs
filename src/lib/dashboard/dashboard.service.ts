@@ -1,14 +1,15 @@
 import { db } from '@/prisma/db';
 
 import { validationFailed } from '../common/errors';
-import { TransactionPermission, type TListScope } from '../transactions/constants';
+import type { TListScope } from '../transactions/constants';
 import { toZonedIso } from '../transactions/date-range';
 import { type TDecimal } from '../transactions/money';
 import { resolveScope } from '../transactions/scope.service';
 
 import { collectionToJson, getCollection, type ICollection } from '../analytics/collection';
 
-import { AnalyticsPermission, CompareMode } from './constants';
+import { canSeeFinancials } from './access';
+import { CompareMode } from './constants';
 import { buildMetric, sum, type IMetric } from './metrics';
 import { aggregateWindows, type IMethodRow } from './repository';
 import type { TSummaryQuery } from './schemas';
@@ -57,10 +58,8 @@ export interface IDashboardSummary {
   };
 }
 
-/** Financials need BOTH analytics:view and transaction:view_all (never role names). */
-export const canSeeFinancials = (permissions: readonly string[]): boolean =>
-  permissions.includes(AnalyticsPermission.View) &&
-  permissions.includes(TransactionPermission.ViewAll);
+/** Re-exported: the rule now lives in `./access` so reports can share it without this module. */
+export { canSeeFinancials };
 
 interface IPair {
   readonly current: TDecimal;
@@ -129,6 +128,9 @@ export async function getDashboardSummary(
   const summary = await cachedSummary(key, async () => {
     // An empty previous window (compare = none) matches nothing.
     const previous = windows.previous ?? { from: windows.current.from, to: windows.current.from };
+    // Accepted: these two reads run on separate connections, so they are not one snapshot. A
+    // transaction committed between them can show in one figure and not the other until the
+    // next refresh (the summary cache is invalidated on every transaction write).
     const [rows, collection] = await Promise.all([
       aggregateWindows(
         db,

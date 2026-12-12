@@ -1,0 +1,307 @@
+[
+  {
+    "id": "data.dedupe-categories-name",
+    "label": "Suffix category names that exist under both kinds, before names become unique",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "rename later duplicates by name",
+        "sql": "\nUPDATE \"public\".\"categories\" AS c\nSET \"name\" = left(c.\"name\", 60 - length(c.\"kind\") - 3) || ' (' || c.\"kind\" || ')'\nFROM (\n  SELECT id, row_number() OVER (PARTITION BY lower(name) ORDER BY created_at, id) AS rn\n  FROM \"public\".\"categories\"\n) d\nWHERE c.id = d.id AND d.rn > 1\n"
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "dropCheckConstraint.categories.categories_kind_check_b41c5ee8",
+    "label": "Drop check constraint \"categories_kind_check_b41c5ee8\" on \"categories\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "categories_kind_check_b41c5ee8",
+        "table": "categories"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"categories_kind_check_b41c5ee8\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "categories_kind_check_b41c5ee8",
+          "public",
+          "\"public\".\"categories\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "constraint \"categories_kind_check_b41c5ee8\" on \"categories\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop check constraint \"categories_kind_check_b41c5ee8\"",
+        "sql": "ALTER TABLE \"public\".\"categories\" DROP CONSTRAINT \"categories_kind_check_b41c5ee8\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify constraint \"categories_kind_check_b41c5ee8\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "categories_kind_check_b41c5ee8",
+          "public",
+          "\"public\".\"categories\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"categories_kind_check_b41c5ee8\" on \"categories\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "dropIndex.categories.categories_kind_name_lower_unique_db7d4847",
+    "label": "Drop index \"categories_kind_name_lower_unique_db7d4847\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "categories_kind_name_lower_unique_db7d4847",
+        "table": "categories"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"categories_kind_name_lower_unique_db7d4847\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"categories_kind_name_lower_unique_db7d4847\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "index \"categories_kind_name_lower_unique_db7d4847\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop index \"categories_kind_name_lower_unique_db7d4847\"",
+        "sql": "DROP INDEX \"public\".\"categories_kind_name_lower_unique_db7d4847\"",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"categories_kind_name_lower_unique_db7d4847\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"categories_kind_name_lower_unique_db7d4847\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"categories_kind_name_lower_unique_db7d4847\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "dropIndex.categories.categories_kind_status_sort_order_idx_70aac699",
+    "label": "Drop index \"categories_kind_status_sort_order_idx_70aac699\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "categories_kind_status_sort_order_idx_70aac699",
+        "table": "categories"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"categories_kind_status_sort_order_idx_70aac699\" exists",
+        "sql": "SELECT (to_regclass($1)) IS NOT NULL AS \"result\"",
+        "params": [
+          "\"public\".\"categories_kind_status_sort_order_idx_70aac699\""
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "index \"categories_kind_status_sort_order_idx_70aac699\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop index \"categories_kind_status_sort_order_idx_70aac699\"",
+        "sql": "DROP INDEX \"public\".\"categories_kind_status_sort_order_idx_70aac699\"",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"categories_kind_status_sort_order_idx_70aac699\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"categories_kind_status_sort_order_idx_70aac699\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"categories_kind_status_sort_order_idx_70aac699\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "dropColumn.categories.kind",
+    "label": "Drop column \"kind\" from \"categories\"",
+    "operationClass": "destructive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "kind",
+        "table": "categories"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"kind\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "categories",
+          "kind"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"kind\" on \"categories\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "drop column \"kind\"",
+        "sql": "ALTER TABLE \"public\".\"categories\" DROP COLUMN \"kind\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"kind\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "categories",
+          "kind"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"kind\" on \"categories\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "index.categories.categories_name_lower_unique_e40b0be1",
+    "label": "Create index \"categories_name_lower_unique_e40b0be1\" on \"categories\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "categories_name_lower_unique_e40b0be1",
+        "table": "categories"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"categories_name_lower_unique_e40b0be1\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"categories_name_lower_unique_e40b0be1\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"categories_name_lower_unique_e40b0be1\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"categories_name_lower_unique_e40b0be1\"",
+        "sql": "CREATE UNIQUE INDEX \"categories_name_lower_unique_e40b0be1\" ON \"public\".\"categories\" (lower(name))",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"categories_name_lower_unique_e40b0be1\" exists on \"categories\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"categories_name_lower_unique_e40b0be1\"",
+          "i",
+          "I",
+          "\"public\".\"categories\"",
+          "btree"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.categories.categories_status_sort_order_idx_1021e84e",
+    "label": "Create index \"categories_status_sort_order_idx_1021e84e\" on \"categories\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "categories_status_sort_order_idx_1021e84e",
+        "table": "categories"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"categories_status_sort_order_idx_1021e84e\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"categories_status_sort_order_idx_1021e84e\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"categories_status_sort_order_idx_1021e84e\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"categories_status_sort_order_idx_1021e84e\"",
+        "sql": "CREATE INDEX \"categories_status_sort_order_idx_1021e84e\" ON \"public\".\"categories\" (\"status\", \"sort_order\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"categories_status_sort_order_idx_1021e84e\" exists on \"categories\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND (\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"categories_status_sort_order_idx_1021e84e\"",
+          "i",
+          "I",
+          "\"public\".\"categories\"",
+          "btree",
+          "[\"status\",\"sort_order\"]"
+        ]
+      }
+    ]
+  }
+]

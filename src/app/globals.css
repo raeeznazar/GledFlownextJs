@@ -16,25 +16,25 @@
 
   /* Surface — app canvas is a soft slate tint, cards sit on white */
   --surface-0: #ffffff;
-  --surface-canvas: #f4f6fa;
-  --surface-100: #f1f5f9;
-  --surface-200: #e2e8f0;
-  --surface-inverse: #1e293b;
+  --surface-canvas: #f6f6f4;
+  --surface-100: #efefec;
+  --surface-200: #e4e4df;
+  --surface-inverse: #17181c;
 
   /* Border */
-  --border: #e2e8f0;
-  --border-strong: #cbd5e1;
+  --border: #e7e6e1;
+  --border-strong: #d2d1ca;
 
   /* Ink (text) */
-  --ink: #1e293b;
-  --ink-muted: #64748b;
-  --ink-faint: #94a3b8;
+  --ink: #17181c;
+  --ink-muted: #51555e;
+  --ink-faint: #686c75;
 
   /* Brand */
   --brand: #2554e0;
-  --brand-hover: #1c40b3;
+  --brand-hover: #1a3fb8;
   --brand-ink: #ffffff;
-  --brand-subtle: #eaf0fe;
+  --brand-subtle: #eef2fd;
   /* Always-dark brand panel (login hero), independent of light/dark theme */
   --brand-ink-panel: #071126;
   /* Sthiratha logo red, used as a sparing accent */
@@ -63,14 +63,16 @@
   --space-16: 64px;
 
   /* Radius */
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 16px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 20px;
   --radius-full: 999px;
 
   /* Elevation */
-  --shadow-sm: 0px 1px 2px 0px rgba(0, 0, 0, 0.06);
-  --shadow-md: 0px 8px 24px 0px rgba(0, 0, 0, 0.12);
+  --shadow-sm: 0 1px 2px rgba(23, 24, 28, 0.04), 0 0 0 1px rgba(23, 24, 28, 0.02);
+  --shadow-md: 0 1px 2px rgba(23, 24, 28, 0.06), 0 16px 40px -8px rgba(23, 24, 28, 0.18);
+  /* Easing shared by every hover/press transition */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 
   /* Opacity */
   --opacity-disabled: 0.4;
@@ -103,20 +105,20 @@
 
 .dark {
   /* Surface */
-  --surface-0: #1a2030;
-  --surface-canvas: #0f1420;
-  --surface-100: #1b2233;
-  --surface-200: #262f45;
+  --surface-0: #181a1f;
+  --surface-canvas: #0f1013;
+  --surface-100: #1f2128;
+  --surface-200: #2a2d36;
   --surface-inverse: #f1f5f9;
 
   /* Border */
-  --border: #2a3247;
-  --border-strong: #3a4560;
+  --border: #2a2c34;
+  --border-strong: #3b3e49;
 
   /* Ink (text) */
-  --ink: #f1f5f9;
-  --ink-muted: #a3aec2;
-  --ink-faint: #74809a;
+  --ink: #f3f3f1;
+  --ink-muted: #b4b7c0;
+  --ink-faint: #8a8e9a;
 
   /* Brand */
   --brand: #5c82ef;
@@ -209,27 +211,28 @@
   --shadow-md: var(--shadow-md);
 
   /* Typography scale */
-  --text-display: 32px;
+  --text-display: 34px;
   --text-display--line-height: 40px;
   --text-display--font-weight: 700;
   --text-display--letter-spacing: -0.02em;
 
   --text-h1: 28px;
-  --text-h1--line-height: 36px;
-  --text-h1--font-weight: 700;
-  --text-h1--letter-spacing: -0.02em;
+  --text-h1--line-height: 34px;
+  --text-h1--font-weight: 600;
+  --text-h1--letter-spacing: -0.03em;
 
   --text-h2: 22px;
   --text-h2--line-height: 30px;
   --text-h2--font-weight: 600;
-  --text-h2--letter-spacing: -0.015em;
+  --text-h2--letter-spacing: -0.02em;
 
   --text-h3: 18px;
   --text-h3--line-height: 25px;
   --text-h3--font-weight: 600;
+  --text-h3--letter-spacing: -0.01em;
 
   --text-body: 15px;
-  --text-body--line-height: 23px;
+  --text-body--line-height: 24px;
   --text-body--font-weight: 400;
 
   --text-body-emphasis: 15px;
@@ -265,6 +268,7 @@ html.dark {
 }
 
 body {
+  font-feature-settings: "cv11", "ss01", "tnum" 0;
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-inter), "Inter", Arial, Helvetica, sans-serif;

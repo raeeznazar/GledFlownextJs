@@ -7,6 +7,11 @@ import {
   RESOURCE_NOT_FOUND_MESSAGE,
   USER_CANNOT_CHANGE_OWN_ROLE_CODE,
   USER_CANNOT_CHANGE_OWN_ROLE_MESSAGE,
+  USER_CANNOT_DELETE_SELF_CODE,
+  USER_CANNOT_DELETE_SELF_MESSAGE,
+  USER_DELETED_MESSAGE,
+  USER_IN_USE_CODE,
+  USER_IN_USE_MESSAGE,
   USER_EMAIL_TAKEN_CODE,
   USER_EMAIL_TAKEN_MESSAGE,
   USER_FETCHED_MESSAGE,
@@ -21,14 +26,17 @@ import {
 } from "@/lib/auth/constants";
 import { escapeForIlikeExactMatch } from "@/lib/auth/identifier";
 import { resolveEffectivePermissionKeys } from "@/lib/auth/permissions";
+import { isForeignKeyViolation } from "@/lib/common/db-helpers";
+import { ApiError } from "@/lib/common/errors";
 import { requirePermission } from "@/lib/auth/require-permission";
 import { getClientMetadata } from "@/lib/auth/session-response";
-import { isLastActiveHolderOfPermission } from "@/lib/users/admin-guard";
+import { isLastActiveHolderOfPermission, lockPermissionHolders } from "@/lib/users/admin-guard";
 import { normalizePhoneToE164 } from "@/lib/users/phone";
 import {
   emailFieldSchema,
   hasLoginIdentifier,
   LOGIN_IDENTIFIER_REQUIRED_ERRORS,
+  USER_NAME_MAX_LENGTH,
   userIdSchema,
   usernameFieldSchema,
   type UserRouteParams,
@@ -65,7 +73,7 @@ export async function GET(req: NextRequest, { params }: { params: UserRouteParam
 }
 
 const updateUserSchema = z.strictObject({
-  name: z.string().trim().min(2, "TOO_SHORT").max(100, "TOO_LONG").optional(),
+  name: z.string().trim().min(2, "TOO_SHORT").max(USER_NAME_MAX_LENGTH, "TOO_LONG").optional(),
   email: emailFieldSchema.nullable().optional(),
   username: usernameFieldSchema.nullable().optional(),
   phone: z.string().trim().nullable().optional(),
@@ -240,4 +248,73 @@ export async function PATCH(req: NextRequest, { params }: { params: UserRoutePar
   }
 
   return ok(userDetail, USER_UPDATED_MESSAGE);
+}
+
+/** Thrown inside the delete transaction to abort it with a specific 409 response. */
+class UserDeleteRefused extends ApiError {}
+
+// USR-08 — Permanent delete (admin). Refused for yourself, the last administrator, and any
+// account that has recorded activity (transactions, day closings): deactivate those instead.
+export async function DELETE(req: NextRequest, { params }: { params: UserRouteParams }) {
+  const auth = await requirePermission(req, USER_MANAGE_PERMISSION);
+  if (!auth.ok) {
+    return fail(auth.message, auth.status, undefined, auth.code);
+  }
+
+  const { userId } = await params;
+  const idParsed = userIdSchema.safeParse(userId);
+  if (!idParsed.success) {
+    return fail(VALIDATION_FAILED_MESSAGE, 422, { userId: ["INVALID_FORMAT"] }, VALIDATION_FAILED_CODE);
+  }
+
+  const target = await db.orm.public.User.where({ id: userId }).first();
+  if (!target) {
+    return fail(RESOURCE_NOT_FOUND_MESSAGE, 404, undefined, RESOURCE_NOT_FOUND_CODE);
+  }
+  if (userId === auth.user.id) {
+    return fail(USER_CANNOT_DELETE_SELF_MESSAGE, 409, undefined, USER_CANNOT_DELETE_SELF_CODE);
+  }
+
+  const { ipAddress, userAgent } = getClientMetadata(req);
+  try {
+    await db.transaction(async (tx) => {
+      // The last-admin check must run under the lock: two admins deleting each other
+      // concurrently would otherwise both pass it and leave nobody with user:manage.
+      await lockPermissionHolders(tx, USER_MANAGE_PERMISSION);
+      if (await isLastActiveHolderOfPermission(tx.orm, USER_MANAGE_PERMISSION, userId)) {
+        throw new UserDeleteRefused(409, USER_LAST_ADMIN_CODE, USER_LAST_ADMIN_MESSAGE);
+      }
+      const recorded =
+        (await tx.orm.public.Transaction.where({ recordedById: userId }).first()) ??
+        (await tx.orm.public.Transaction.where({ updatedById: userId }).first()) ??
+        (await tx.orm.public.Transaction.where({ cancelledById: userId }).first()) ??
+        (await tx.orm.public.DayClosing.where({ closedById: userId }).first());
+      if (recorded) {
+        throw new UserDeleteRefused(409, USER_IN_USE_CODE, USER_IN_USE_MESSAGE);
+      }
+      // Sessions, permission overrides, devices and notifications go with the user (cascade);
+      // audit rows about the user keep their text and lose only the user link.
+      await tx.orm.public.User.where({ id: userId }).delete();
+      await tx.orm.public.AuditLog.create({
+        userId: auth.user.id,
+        action: "user.deleted",
+        entityType: "user",
+        entityId: userId,
+        metadata: { name: target.name },
+        ipAddress,
+        userAgent,
+      });
+    });
+  } catch (error) {
+    // A record created after the check (FK RESTRICT) is the same conflict.
+    if (error instanceof UserDeleteRefused) {
+      return fail(error.message, 409, undefined, error.code);
+    }
+    if (isForeignKeyViolation(error)) {
+      return fail(USER_IN_USE_MESSAGE, 409, undefined, USER_IN_USE_CODE);
+    }
+    throw error;
+  }
+
+  return ok({ id: userId, name: target.name }, USER_DELETED_MESSAGE);
 }

@@ -4,7 +4,7 @@ export function Skeleton({ className }: { className?: string }) {
   return (
     <div
       className={cn(
-        "animate-pulse rounded-[var(--radius-sm)] bg-surface-200",
+        "animate-pulse rounded-[var(--radius-sm)] bg-surface-100",
         className
       )}
     />
@@ -23,7 +23,7 @@ export function SkeletonRow({ cols = 4 }: { cols?: number }) {
 
 export function SkeletonCard() {
   return (
-    <div className="rounded-[var(--radius-md)] border border-border p-5 flex flex-col gap-3">
+    <div className="flex min-w-[200px] flex-1 flex-col gap-4 rounded-[var(--radius-lg)] border border-border bg-card p-6">
       <Skeleton className="h-3 w-24" />
       <Skeleton className="h-7 w-32" />
       <Skeleton className="h-3 w-20" />

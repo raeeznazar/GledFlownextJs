@@ -59,26 +59,3 @@ export const parseReportQuery = (params: URLSearchParams): TReportQuery =>
 
 export const parseReportExportQuery = (params: URLSearchParams): TReportExportQuery =>
   parseQuery(reportExportQuerySchema, params);
-
-// ---- Phase 2 (EXP-01 / EXP-02): schemas only, no routes or job table yet. ----------------------
-
-const exportFilters = z
-  .object({ ...reportFields })
-  .strict()
-  .superRefine(checkReportRange);
-
-export const createExportBodySchema = z.discriminatedUnion('type', [
-  z.object({
-    type: z.literal('report'),
-    reportType: z.enum(REPORT_TYPES),
-    format: z.enum(FORMATS),
-    filters: exportFilters,
-  }),
-  z.object({
-    type: z.literal('transaction'),
-    format: z.enum([ExportFormat.Csv, ExportFormat.Xlsx]),
-    filters: z.record(z.string(), z.string()).default({}),
-  }),
-]);
-
-export const exportIdSchema = z.string().uuid();

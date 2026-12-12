@@ -66,7 +66,7 @@
               }
             ],
             "url": "{{baseUrl}}/api/v1/reports/revenue?datePreset=this_month",
-            "description": "**Permission:** `report:view`. Query: datePreset | dateFrom+dateTo, compare (previous_period default | previous_year | none), granularity (day|week|month|year, default automatic). Sections: byCategory, topItems, series, refunds."
+            "description": "**Permission:** `report:view` plus the all-scope financial pair `analytics:view` + `transaction:view_all` (expense and profitability reports also need `expense:view_all`; otherwise 403 PERMISSION_DENIED). Query: datePreset | dateFrom+dateTo, compare (previous_period default | previous_year | none), granularity (day|week|month|year, default automatic). Sections: byCategory, topItems, series, refunds."
           },
           "event": [
             {
@@ -93,7 +93,7 @@
               }
             ],
             "url": "{{baseUrl}}/api/v1/reports/revenue?dateFrom=2026-01-01&dateTo=2026-03-31&compare=previous_year&granularity=month",
-            "description": "**Permission:** `report:view`. Custom range replaces datePreset (never both)."
+            "description": "**Permission:** `report:view` plus the all-scope financial pair `analytics:view` + `transaction:view_all` (expense and profitability reports also need `expense:view_all`; otherwise 403 PERMISSION_DENIED). Custom range replaces datePreset (never both)."
           },
           "event": [
             {
@@ -118,7 +118,7 @@
               }
             ],
             "url": "{{baseUrl}}/api/v1/reports/expense?datePreset=this_month&compare=none",
-            "description": "**Permission:** `report:view`. Summary: expenses, averageDailyExpense, largestExpense. Sections: byCategory, bySubcategory, series, largestExpenses. compareRange is null."
+            "description": "**Permission:** `report:view` plus the all-scope financial pair `analytics:view` + `transaction:view_all` (expense and profitability reports also need `expense:view_all`; otherwise 403 PERMISSION_DENIED). Summary: expenses, averageDailyExpense, largestExpense. Sections: byCategory, bySubcategory (one grouped query, top 200 rows), series, largestExpenses. compareRange is null."
           },
           "event": [
             {
@@ -144,7 +144,7 @@
               }
             ],
             "url": "{{baseUrl}}/api/v1/reports/profitability?datePreset=this_month",
-            "description": "**Permission:** `report:view`. Sections: waterfall, itemProfitability, marginTrend. Without approved cost snapshots (D-15, ANALYTICS_COST_ENABLED) itemProfitability has no rows and carries unavailable.code = COST_DATA_UNAVAILABLE."
+            "description": "**Permission:** `report:view` plus the all-scope financial pair `analytics:view` + `transaction:view_all` (expense and profitability reports also need `expense:view_all`; otherwise 403 PERMISSION_DENIED). Sections: waterfall, itemProfitability, marginTrend. Without approved cost snapshots (D-15, ANALYTICS_COST_ENABLED) itemProfitability has no rows and carries unavailable.code = COST_DATA_UNAVAILABLE. When more than 500 items exist the table carries truncated {shown,total,message}."
           },
           "event": [
             {
@@ -344,7 +344,7 @@
               }
             ],
             "url": "{{baseUrl}}/api/v1/reports/revenue/export?datePreset=this_month&format=csv",
-            "description": "**Permission:** `report:export`. Streams the file (no JSON envelope on success). Content-Disposition: attachment; filename=\"gledflow-revenue-report.csv\"."
+            "description": "**Permission:** `report:export` (plus the report-type access described under RPT-01). Rate limited per user (REPORT_EXPORT_MAX_PER_WINDOW per REPORT_EXPORT_WINDOW_SECONDS, default 20 per 60 s): over the limit is 429 RATE_LIMITED. Streams the file (no JSON envelope on success). Content-Disposition: attachment; filename=\"gledflow-revenue-report.csv\"."
           },
           "event": [
             {
@@ -370,7 +370,7 @@
               }
             ],
             "url": "{{baseUrl}}/api/v1/reports/expense/export?datePreset=this_month&format=xlsx",
-            "description": "**Permission:** `report:export`. Streams the file (no JSON envelope on success). One worksheet per section plus Summary."
+            "description": "**Permission:** `report:export` (plus the report-type access described under RPT-01). Rate limited per user (REPORT_EXPORT_MAX_PER_WINDOW per REPORT_EXPORT_WINDOW_SECONDS, default 20 per 60 s): over the limit is 429 RATE_LIMITED. Streams the file (no JSON envelope on success). One worksheet per section plus Summary."
           },
           "event": [
             {
@@ -396,7 +396,7 @@
               }
             ],
             "url": "{{baseUrl}}/api/v1/reports/profitability/export?datePreset=this_month&format=pdf",
-            "description": "**Permission:** `report:export`. Streams the file (no JSON envelope on success). Formatted PDF with summary and every section."
+            "description": "**Permission:** `report:export` (plus the report-type access described under RPT-01). Rate limited per user (REPORT_EXPORT_MAX_PER_WINDOW per REPORT_EXPORT_WINDOW_SECONDS, default 20 per 60 s): over the limit is 429 RATE_LIMITED. Streams the file (no JSON envelope on success). Formatted PDF with summary and every section."
           },
           "event": [
             {

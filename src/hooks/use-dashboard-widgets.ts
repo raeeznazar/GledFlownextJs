@@ -12,7 +12,7 @@ import {
 // the others). Keys are shared with the Analytics screens so the cache is reused.
 
 export const useTodaysTransactions = () =>
-  useQuery({ queryKey: ['transactions', 'today', 10], queryFn: fetchTodaysTransactions });
+  useQuery({ queryKey: ['transactions', 'today', 5], queryFn: fetchTodaysTransactions });
 
 export const useRevenueExpenseTrend = () =>
   useQuery({
@@ -39,5 +39,5 @@ export const useBusinessInsights = () =>
   });
 
 // Key starts with 'dashboard' so the transaction mutations that invalidate it refresh the KPIs.
-export const useDashboardSummary = () =>
-  useQuery({ queryKey: ['dashboard', 'summary'], queryFn: fetchDashboardSummary });
+export const useDashboardSummary = ({ enabled = true }: { enabled?: boolean } = {}) =>
+  useQuery({ queryKey: ['dashboard', 'summary'], queryFn: fetchDashboardSummary, enabled });

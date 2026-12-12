@@ -70,7 +70,7 @@ export async function renderXlsx(report: IReportDocument): Promise<Uint8Array> {
       section.title,
       section.columns,
       section.rows,
-      section.unavailable?.message,
+      section.unavailable?.message ?? section.truncated?.message,
     );
   }
   return new Uint8Array(await workbook.xlsx.writeBuffer());

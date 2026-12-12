@@ -1,41 +1,59 @@
-import { db } from '@/prisma/db';
+import { db } from "@/prisma/db";
 
-import type { IAuditContext, IFieldChange } from '../common/audit.service';
-import { EntityStatus, StatusFilter, type TEntityStatus } from '../common/constants';
-import type { IActor } from '../common/http';
-import { SortOrder, paginate, type IPageMeta } from '../common/pagination';
-import { invalidatingSummaries } from '../dashboard/summary-cache';
-import { loadUserRefs } from '../users/user-refs';
+import type { IAuditContext, IFieldChange } from "../common/audit.service";
+import {
+  EntityStatus,
+  StatusFilter,
+  type TEntityStatus,
+} from "../common/constants";
+import { isForeignKeyViolation } from "../common/db-helpers";
+import { ApiError, CommonErrorCode } from "../common/errors";
+import type { IActor } from "../common/http";
+import { SortOrder, paginate, type IPageMeta } from "../common/pagination";
+import { invalidatingSummaries } from "../dashboard/summary-cache";
+import { loadUserRefs } from "../users/user-refs";
 
-import { auditChange, recordCustomerAudit } from './audit';
-import { CustomerAuditAction, CustomerSortField } from './constants';
-import { canSeeCustomerStats, effectiveSortBy } from './stats-visibility';
+import { canEditCustomer } from "./access";
+import { auditChange, recordCustomerAudit } from "./audit";
+import { CustomerAuditAction, CustomerSortField } from "./constants";
+import { canSeeCustomerStats, effectiveSortBy } from "./stats-visibility";
 import {
   alreadyActive,
   alreadyInactive,
+  customerInUse,
   customerNotFound,
   isPhoneUniqueViolation,
   phoneTaken,
-} from './errors';
+} from "./errors";
 import {
   toDetail,
   toListItem,
   type ICustomerCreatedDto,
   type ICustomerDetailDto,
   type ICustomerListItemDto,
-} from './mapper';
-import type { TCustomerCreate, TCustomerListQuery, TCustomerUpdate } from './schemas';
-import { countCustomers, queryCustomerRows } from './stats.repository';
+} from "./mapper";
+import type {
+  TCustomerCreate,
+  TCustomerListQuery,
+  TCustomerUpdate,
+} from "./schemas";
+import { countCustomers, queryCustomerRows } from "./stats.repository";
 
-type TActorTz = Pick<IActor, 'timeZone' | 'permissions'>;
+type TActorTz = Pick<IActor, "userId" | "timeZone" | "permissions">;
 
-async function findByPhone(phone: string, excludeId?: string): Promise<{ id: string } | null> {
+async function findByPhone(
+  phone: string,
+  excludeId?: string,
+): Promise<{ id: string } | null> {
   const row = await db.orm.public.Customer.where({ phone }).first();
   return row && row.id !== excludeId ? row : null;
 }
 
 /** Re-reads the customer through the shared statistics query (same formulas as the list). */
-async function loadDetail(id: string, actor: TActorTz): Promise<ICustomerDetailDto> {
+async function loadDetail(
+  id: string,
+  actor: TActorTz,
+): Promise<ICustomerDetailDto> {
   const [row] = await queryCustomerRows(
     db,
     { id, status: StatusFilter.All, search: null },
@@ -51,6 +69,7 @@ async function loadDetail(id: string, actor: TActorTz): Promise<ICustomerDetailD
     row,
     actor.timeZone,
     row.createdById ? (refs.get(row.createdById) ?? null) : null,
+    actor,
     canSeeCustomerStats(actor.permissions),
   );
 }
@@ -75,7 +94,11 @@ export async function listCustomers(
   actor: TActorTz,
   query: TCustomerListQuery,
 ): Promise<{ items: ICustomerListItemDto[]; meta: IPageMeta }> {
-  const filter = { id: null, status: query.status, search: query.search ?? null };
+  const filter = {
+    id: null,
+    status: query.status,
+    search: query.search ?? null,
+  };
   const includeStats = canSeeCustomerStats(actor.permissions);
   // Sorting by a purchase statistic would leak the hidden values' order: use name instead.
   const sortBy = effectiveSortBy(query.sortBy, includeStats);
@@ -98,7 +121,10 @@ export async function listCustomers(
         ),
         countCustomers(db, filter),
       ]);
-      return { items: rows.map(row => toListItem(row, actor.timeZone, includeStats)), total };
+      return {
+        items: rows.map((row) => toListItem(row, actor.timeZone, includeStats)),
+        total,
+      };
     },
   );
   return { items, meta };
@@ -111,7 +137,7 @@ export async function createCustomer(
 ): Promise<ICustomerCreatedDto> {
   const phone = input.phone ?? null;
   return guardPhoneRace(phone, () =>
-    db.transaction(async tx => {
+    db.transaction(async (tx) => {
       if (phone) {
         const existing = await tx.orm.public.Customer.where({ phone }).first();
         if (existing) {
@@ -122,6 +148,7 @@ export async function createCustomer(
         name: input.name,
         phone,
         email: input.email ?? null,
+        company: input.company ?? null,
         notes: input.notes ?? null,
         status: EntityStatus.Active,
         createdById: audit.actorId,
@@ -131,9 +158,13 @@ export async function createCustomer(
         entityId: created.id,
         entityLabel: created.name,
         changes: {
-          name: auditChange('name', null, created.name),
-          ...(created.phone ? { phone: auditChange('phone', null, created.phone) } : {}),
-          ...(created.email ? { email: auditChange('email', null, created.email) } : {}),
+          name: auditChange("name", null, created.name),
+          ...(created.phone
+            ? { phone: auditChange("phone", null, created.phone) }
+            : {}),
+          ...(created.email
+            ? { email: auditChange("email", null, created.email) }
+            : {}),
         },
       });
       return {
@@ -141,6 +172,7 @@ export async function createCustomer(
         name: created.name,
         phone: created.phone,
         email: created.email,
+        company: created.company,
         notes: created.notes,
         status: created.status,
         createdAt: created.createdAt.toISOString(),
@@ -166,16 +198,31 @@ async function updateCustomerCommitted(
   input: TCustomerUpdate,
 ): Promise<ICustomerDetailDto> {
   await guardPhoneRace(input.phone, () =>
-    db.transaction(async tx => {
+    db.transaction(async (tx) => {
       const current = await tx.orm.public.Customer.where({ id: customerId })
         .forNoKeyUpdate()
         .first();
       if (!current) {
         throw customerNotFound();
       }
+      if (
+        !canEditCustomer(actor.permissions, actor.userId, current.createdById)
+      ) {
+        throw new ApiError(
+          403,
+          CommonErrorCode.PermissionDenied,
+          "You do not have permission to do this.",
+        );
+      }
       const changes: Record<string, IFieldChange> = {};
       const patch: Record<string, unknown> = {};
-      for (const field of ['name', 'phone', 'email', 'notes'] as const) {
+      for (const field of [
+        "name",
+        "phone",
+        "email",
+        "company",
+        "notes",
+      ] as const) {
         const next = input[field];
         if (next !== undefined && next !== current[field]) {
           patch[field] = next;
@@ -186,8 +233,10 @@ async function updateCustomerCommitted(
       if (Object.keys(patch).length === 0) {
         return;
       }
-      if (typeof patch['phone'] === 'string') {
-        const clash = await tx.orm.public.Customer.where({ phone: patch['phone'] }).first();
+      if (typeof patch["phone"] === "string") {
+        const clash = await tx.orm.public.Customer.where({
+          phone: patch["phone"],
+        }).first();
         if (clash && clash.id !== customerId) {
           throw phoneTaken(clash.id);
         }
@@ -215,21 +264,29 @@ async function setStatus(
   customerId: string,
   target: TEntityStatus,
 ): Promise<ICustomerDetailDto> {
-  await db.transaction(async tx => {
-    const current = await tx.orm.public.Customer.where({ id: customerId }).forNoKeyUpdate().first();
+  await db.transaction(async (tx) => {
+    const current = await tx.orm.public.Customer.where({ id: customerId })
+      .forNoKeyUpdate()
+      .first();
     if (!current) {
       throw customerNotFound();
     }
     if (current.status === target) {
-      throw target === EntityStatus.Inactive ? alreadyInactive() : alreadyActive();
+      throw target === EntityStatus.Inactive
+        ? alreadyInactive()
+        : alreadyActive();
     }
     if (target === EntityStatus.Active && current.phone) {
-      const clash = await tx.orm.public.Customer.where({ phone: current.phone }).first();
+      const clash = await tx.orm.public.Customer.where({
+        phone: current.phone,
+      }).first();
       if (clash && clash.id !== customerId) {
         throw phoneTaken(clash.id);
       }
     }
-    const updated = await tx.orm.public.Customer.where({ id: customerId }).update({
+    const updated = await tx.orm.public.Customer.where({
+      id: customerId,
+    }).update({
       status: target,
       updatedById: audit.actorId,
     });
@@ -254,13 +311,49 @@ export const deactivateCustomer = (
   actor: TActorTz,
   audit: IAuditContext,
   customerId: string,
-): Promise<ICustomerDetailDto> => setStatus(actor, audit, customerId, EntityStatus.Inactive);
+): Promise<ICustomerDetailDto> =>
+  setStatus(actor, audit, customerId, EntityStatus.Inactive);
 
 /** CUS-06 */
 export const reactivateCustomer = (
   actor: TActorTz,
   audit: IAuditContext,
   customerId: string,
-): Promise<ICustomerDetailDto> => setStatus(actor, audit, customerId, EntityStatus.Active);
+): Promise<ICustomerDetailDto> =>
+  setStatus(actor, audit, customerId, EntityStatus.Active);
+
+/** CUS-07 — permanent delete, only for a customer no transaction references. */
+export async function deleteCustomer(
+  audit: IAuditContext,
+  customerId: string,
+): Promise<{ id: string; name: string }> {
+  try {
+    return await db.transaction(async (tx) => {
+      const current = await tx.orm.public.Customer.where({ id: customerId })
+        .forNoKeyUpdate()
+        .first();
+      if (!current) {
+        throw customerNotFound();
+      }
+      const used = await tx.orm.public.Transaction.where({
+        customerId,
+      }).first();
+      if (used) {
+        throw customerInUse();
+      }
+      await tx.orm.public.Customer.where({ id: customerId }).delete();
+      await recordCustomerAudit(tx, audit, {
+        action: CustomerAuditAction.Deleted,
+        entityId: customerId,
+        entityLabel: current.name,
+        changes: { name: auditChange("name", current.name, null) },
+      });
+      return { id: current.id, name: current.name };
+    });
+  } catch (error: unknown) {
+    // A transaction recorded after the check (FK RESTRICT) is the same conflict.
+    throw isForeignKeyViolation(error) ? customerInUse() : error;
+  }
+}
 
 export const updateCustomer = invalidatingSummaries(updateCustomerCommitted);

@@ -9,10 +9,10 @@ import { groupPermissionCatalog } from '@/lib/permissions/catalog-response';
 describe('catalog definitions', () => {
   const keys = PERMISSION_DEFINITIONS.map(p => p.key);
 
-  it('has 21 unique keys and no future-only permissions', () => {
-    expect(keys).toHaveLength(23);
-    expect(new Set(keys).size).toBe(23);
-    expect(keys).not.toContain('transaction:refund');
+  it('has 33 unique keys, with refund as its own permission', () => {
+    expect(keys).toHaveLength(43);
+    expect(new Set(keys).size).toBe(43);
+    expect(keys).toContain('transaction:refund');
   });
 
   it('only references known keys in dependencies', () => {
@@ -24,8 +24,8 @@ describe('catalog definitions', () => {
 
   it('gives roles the approved permission counts', () => {
     const byName = Object.fromEntries(SYSTEM_ROLE_DEFINITIONS.map(r => [r.name, r]));
-    expect(byName.Admin!.permissions).toHaveLength(23);
-    expect(byName.Staff!.permissions).toHaveLength(6);
+    expect(byName.Admin!.permissions).toHaveLength(43);
+    expect(byName.Staff!.permissions).toHaveLength(8);
     expect(byName.CEO!.permissions).toEqual(['analytics:view', 'report:view', 'report:export']);
     expect(byName.CEO!.experience).toBe('intelligence');
   });
@@ -45,6 +45,7 @@ describe('groupPermissionCatalog', () => {
     expect(modules.map(m => m.label)).toEqual([
       'Dashboard',
       'Transactions',
+      'Expenses',
       'Customers',
       'Products & Services',
       'Categories',
@@ -57,10 +58,10 @@ describe('groupPermissionCatalog', () => {
     ]);
   });
 
-  it('returns all 23 permissions once, with user and role under Staff & Access', () => {
+  it('returns all 43 permissions once, with user and role under Staff & Access', () => {
     const all = modules.flatMap(m => m.permissions.map(p => p.key));
-    expect(all).toHaveLength(23);
-    expect(new Set(all).size).toBe(23);
+    expect(all).toHaveLength(43);
+    expect(new Set(all).size).toBe(43);
     const staffAccess = modules.find(m => m.key === 'user')!;
     expect(staffAccess.permissions.map(p => p.key)).toEqual(['user:manage', 'role:manage']);
   });
@@ -71,8 +72,12 @@ describe('groupPermissionCatalog', () => {
       'transaction:view_own',
       'transaction:view_all',
       'transaction:create',
-      'transaction:edit',
-      'transaction:cancel',
+      'transaction:refund',
+      'transaction:edit_own',
+      'transaction:edit_all',
+      'transaction:cancel_own',
+      'transaction:cancel_all',
+      'transaction:delete',
       'transaction:export',
     ]);
   });

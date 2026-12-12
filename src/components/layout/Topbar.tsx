@@ -1,11 +1,11 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { Menu, Search } from "lucide-react";
+import { Menu } from "lucide-react";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { Avatar } from "@/components/ui/Avatar";
 import { Dropdown } from "@/components/ui/Dropdown";
-import { Input } from "@/components/ui/Input";
+import { cn } from "@/lib/utils";
 import { useLogout } from "@/hooks/use-logout";
 import { useAuthStore } from "@/stores/auth-store";
 
@@ -15,7 +15,12 @@ export function Topbar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
   const { logout } = useLogout();
 
   return (
-    <header className="flex h-16 shrink-0 items-center gap-3 border-b border-border bg-surface-0 px-4 lg:px-8">
+    <header
+      className={cn(
+        "sticky top-0 z-30 flex h-14 shrink-0 items-center gap-3 border-b border-border",
+        "bg-background/80 px-4 backdrop-blur-md lg:px-8"
+      )}
+    >
       <button
         type="button"
         onClick={onOpenMobileNav}
@@ -24,11 +29,6 @@ export function Topbar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
       >
         <Menu className="size-5" />
       </button>
-
-      <div className="hidden sm:block max-w-[320px] flex-1">
-        <Input placeholder="Search transactions, customers…" leftIcon={<Search />} />
-      </div>
-
       <div className="ml-auto flex items-center gap-1.5">
         <ThemeToggle />
         <Dropdown
@@ -40,6 +40,7 @@ export function Topbar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
             </span>
           }
           items={[
+            { label: "Profile", onSelect: () => router.push("/profile") },
             { label: "Settings", onSelect: () => router.push("/settings") },
             { label: "Log out", onSelect: logout, danger: true },
           ]}

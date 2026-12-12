@@ -1,0 +1,157 @@
+{
+  "info": {
+    "name": "Gled Flow - Auth profile (PATCH /api/auth/me)",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Set baseUrl, accessToken and currentPassword (the signed-in user's own password)."
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000"
+    },
+    {
+      "key": "accessToken",
+      "value": ""
+    },
+    {
+      "key": "currentPassword",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Update phone only (no password needed)",
+      "description": "Auth: Bearer access token. name/phone changes do not need currentPassword.",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"phone\": \"9847012345\"\n}"
+        },
+        "url": "{{baseUrl}}/api/auth/me"
+      }
+    },
+    {
+      "name": "Change email with current password",
+      "description": "Changing the login email requires currentPassword (the caller's own password). Audited as auth.login_identifier_change. Wrong guesses are rate-limited per user (429 RATE_LIMITED).",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"new.address@example.com\",\n  \"currentPassword\": \"{{currentPassword}}\"\n}"
+        },
+        "url": "{{baseUrl}}/api/auth/me"
+      }
+    },
+    {
+      "name": "Change email without password -> 422",
+      "description": "422 VALIDATION_FAILED, errors.currentPassword = ['REQUIRED'].",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('422', () => pm.response.to.have.status(422));",
+              "pm.test('REQUIRED', () => pm.expect(pm.response.json().errors.currentPassword).to.eql(['REQUIRED']));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"another@example.com\"\n}"
+        },
+        "url": "{{baseUrl}}/api/auth/me"
+      }
+    },
+    {
+      "name": "Change email with wrong password -> 422",
+      "description": "422 VALIDATION_FAILED, errors.currentPassword = ['INCORRECT'].",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('422', () => pm.response.to.have.status(422));",
+              "pm.test('INCORRECT', () => pm.expect(pm.response.json().errors.currentPassword).to.eql(['INCORRECT']));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{accessToken}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"another@example.com\",\n  \"currentPassword\": \"wrong-password\"\n}"
+        },
+        "url": "{{baseUrl}}/api/auth/me"
+      }
+    }
+  ]
+}

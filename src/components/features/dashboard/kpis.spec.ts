@@ -33,14 +33,14 @@ describe('summaryToKpis', () => {
       }),
     );
     expect(kpis).toEqual([
-      { label: "Today's Sales", value: 1000, change: 10 },
-      { label: "Today's Income", value: 900, change: -2.5 },
-      { label: "Today's Expenses", value: 300, change: 0 },
-      { label: "Today's Profit", value: 600, change: 4 },
+      { label: "Today's Sales", value: '1000.00', change: 10 },
+      { label: "Today's Income", value: '900.00', change: -2.5 },
+      { label: "Today's Expenses", value: '300.00', change: 0 },
+      { label: "Today's Profit", value: '600.00', change: 4 },
     ]);
   });
 
-  it('shows a 0% change when there is no baseline', () => {
+  it('keeps a missing change as null instead of 0%', () => {
     const [sales] = summaryToKpis(
       summary({
         sales: metric('5.50'),
@@ -50,6 +50,6 @@ describe('summaryToKpis', () => {
         profit: metric('5.50'),
       }),
     );
-    expect(sales).toEqual({ label: "Today's Sales", value: 5.5, change: 0 });
+    expect(sales).toEqual({ label: "Today's Sales", value: '5.50', change: null });
   });
 });

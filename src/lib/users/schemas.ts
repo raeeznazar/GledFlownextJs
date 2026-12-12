@@ -6,6 +6,9 @@ export type UserRouteParams = Promise<{ userId: string }>;
 
 export const userIdSchema = z.uuid();
 
+/** Server-side limit for a staff name (the column holds 160; existing data may reach 100). */
+export const USER_NAME_MAX_LENGTH = 100;
+
 export const emailFieldSchema = z.string().trim().toLowerCase().email("INVALID_FORMAT");
 
 export const usernameFieldSchema = z
@@ -13,7 +16,7 @@ export const usernameFieldSchema = z
   .trim()
   .toLowerCase()
   .min(3, "TOO_SHORT")
-  .max(30, "TOO_LONG")
+  .max(50, "TOO_LONG")
   .regex(/^[a-z0-9._-]+$/, "INVALID_FORMAT");
 
 export const permissionKeysSchema = z.array(z.string().max(64)).max(MAX_PERMISSIONS_PER_REQUEST);

@@ -4,7 +4,7 @@ import { db } from '@/prisma/db';
 
 import { EntityStatus } from '../common/constants';
 
-import { CategoryKind, LOOKUP_CACHE_TTL_MS, LOOKUP_VERSION_HASH_LENGTH } from './constants';
+import { LOOKUP_CACHE_TTL_MS, LOOKUP_VERSION_HASH_LENGTH } from './constants';
 
 export interface ILookupSubcategory {
   readonly id: string;
@@ -19,15 +19,12 @@ export interface ILookupCategory {
   readonly subcategories: readonly ILookupSubcategory[];
 }
 
-export interface ICategoryTree {
-  readonly income: readonly ILookupCategory[];
-  readonly expense: readonly ILookupCategory[];
-}
+export type TCategoryTree = readonly ILookupCategory[];
 
 export interface ICachedLookups {
   /** Content hash: identical on every instance for identical data, so it doubles as the ETag. */
   readonly version: string;
-  readonly categories: ICategoryTree;
+  readonly categories: TCategoryTree;
 }
 
 interface ICacheEntry {
@@ -43,7 +40,7 @@ let generation = 0;
  * Active tree only: a category must be active, and a subcategory is listed only when both it
  * and its parent are active (an inactive parent hides the whole branch).
  */
-async function buildCategoryTree(): Promise<ICategoryTree> {
+async function buildCategoryTree(): Promise<TCategoryTree> {
   const orm = db.orm.public;
   const categories = await orm.Category.where({ status: EntityStatus.Active })
     .orderBy([c => c.sortOrder.asc(), c => c.name.asc(), c => c.id.asc()])
@@ -58,23 +55,15 @@ async function buildCategoryTree(): Promise<ICategoryTree> {
     list.push({ id: sub.id, name: sub.name, sortOrder: sub.sortOrder });
     byCategory.set(sub.categoryId, list);
   }
-  const tree: { income: ILookupCategory[]; expense: ILookupCategory[] } = {
-    income: [],
-    expense: [],
-  };
-  for (const category of categories) {
-    const node: ILookupCategory = {
-      id: category.id,
-      name: category.name,
-      sortOrder: category.sortOrder,
-      subcategories: byCategory.get(category.id) ?? [],
-    };
-    (category.kind === CategoryKind.Income ? tree.income : tree.expense).push(node);
-  }
-  return tree;
+  return categories.map(category => ({
+    id: category.id,
+    name: category.name,
+    sortOrder: category.sortOrder,
+    subcategories: byCategory.get(category.id) ?? [],
+  }));
 }
 
-export const computeVersion = (categories: ICategoryTree): string =>
+export const computeVersion = (categories: TCategoryTree): string =>
   `lk_${createHash('sha256').update(JSON.stringify(categories)).digest('hex').slice(0, LOOKUP_VERSION_HASH_LENGTH)}`;
 
 /** Cached active lookups; rebuilt after invalidation or when the safety TTL expires. */

@@ -22,9 +22,9 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
           <input
             ref={ref}
             className={cn(
-              "h-10 w-full rounded-[var(--radius-sm)] border border-border bg-input px-3 text-[15px] text-ink placeholder:text-ink-faint",
+              "h-10 w-full rounded-[var(--radius-sm)] border border-border-strong/80 bg-input px-3 text-[15px] text-ink placeholder:text-ink-faint",
               "transition-colors duration-150 outline-none",
-              "focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-brand/20",
+              "hover:border-border-strong focus-visible:border-brand focus-visible:ring-4 focus-visible:ring-brand/12",
               "disabled:cursor-not-allowed disabled:opacity-[var(--opacity-disabled)] disabled:bg-disabled",
               error && "border-danger focus-visible:ring-danger/20",
               leftIcon && "pl-9",

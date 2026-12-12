@@ -1,10 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  cancelTransaction,
   createTransaction,
   deleteTransaction,
   fetchTransaction,
   fetchTransactions,
-  updateTransaction,
+  editExpense,
+  type CancelTransactionInput,
+  type EditExpenseInput,
   type TransactionQuery,
 } from "@/services/transactions-service";
 import { useToast } from "@/components/ui/toast";
@@ -42,20 +45,36 @@ export function useCreateTransaction() {
   });
 }
 
-export function useUpdateTransaction() {
+export function useEditExpense() {
   const queryClient = useQueryClient();
   const { show } = useToast();
   return useMutation({
-    mutationFn: ({ id, input }: { id: string; input: Parameters<typeof updateTransaction>[1] }) =>
-      updateTransaction(id, input),
+    mutationFn: ({ id, input }: { id: string; input: EditExpenseInput }) => editExpense(id, input),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["transactions"] });
       queryClient.invalidateQueries({ queryKey: ["dashboard"] });
       queryClient.invalidateQueries({ queryKey: ["analytics"] });
-      show({ tone: "success", title: "Transaction updated" });
+      show({ tone: "success", title: "Expense updated" });
     },
     onError: (error: Error) => {
-      show({ tone: "danger", title: "Update failed", description: error.message });
+      show({ tone: "danger", title: "Could not update expense", description: error.message });
+    },
+  });
+}
+
+export function useCancelTransaction() {
+  const queryClient = useQueryClient();
+  const { show } = useToast();
+  return useMutation({
+    mutationFn: ({ id, input }: { id: string; input: CancelTransactionInput }) => cancelTransaction(id, input),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["transactions"] });
+      queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+      queryClient.invalidateQueries({ queryKey: ["analytics"] });
+      show({ tone: "success", title: "Transaction cancelled" });
+    },
+    onError: (error: Error) => {
+      show({ tone: "danger", title: "Could not cancel transaction", description: error.message });
     },
   });
 }

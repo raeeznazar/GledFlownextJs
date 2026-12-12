@@ -10,7 +10,7 @@ import { db } from '@/prisma/db';
 
 import { POST as deactivate } from './[itemId]/deactivate/route';
 import { POST as reactivate } from './[itemId]/reactivate/route';
-import { GET as detail, PATCH as patch } from './[itemId]/route';
+import { DELETE as remove, GET as detail, PATCH as patch } from './[itemId]/route';
 import { GET as list, POST as create } from './route';
 
 // Integration: real database + real JWT sessions. Skips unless the DB name ends with "_test".
@@ -49,7 +49,6 @@ SUITE('Items API (ITM-01..06)', () => {
   let adminId = '';
   let staff = '';
   let income = { id: '' };
-  let expense = { id: '' };
   let otherIncome = { id: '' };
   let sub = { id: '' };
   let otherSub = { id: '' };
@@ -87,6 +86,8 @@ SUITE('Items API (ITM-01..06)', () => {
     call(deactivate as THandler, 'POST', { token, params: { itemId: id } });
   const on = (id: string, token = admin): Promise<IResult> =>
     call(reactivate as THandler, 'POST', { token, params: { itemId: id } });
+  const del = (id: string, token = admin): Promise<IResult> =>
+    call(remove as THandler, 'DELETE', { token, params: { itemId: id } });
   const search = (query: string, token = admin): Promise<IResult> =>
     call(list as THandler, 'GET', { token, query });
   const make = async (label: string, over: Record<string, unknown> = {}): Promise<any> => // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -96,9 +97,8 @@ SUITE('Items API (ITM-01..06)', () => {
     [admin, adminId] = await makeUser('Admin');
     [staff] = await makeUser('Staff');
     const orm = db.orm.public;
-    income = await orm.Category.create({ name: n('ItemsInc'), kind: 'income', sortOrder: 1 });
-    otherIncome = await orm.Category.create({ name: n('ItemsInc2'), kind: 'income', sortOrder: 2 });
-    expense = await orm.Category.create({ name: n('ItemsExp'), kind: 'expense', sortOrder: 3 });
+    income = await orm.Category.create({ name: n('ItemsInc'), sortOrder: 1 });
+    otherIncome = await orm.Category.create({ name: n('ItemsInc2'), sortOrder: 2 });
     sub = await orm.Subcategory.create({ categoryId: income.id, name: n('SubA'), sortOrder: 1 });
     otherSub = await orm.Subcategory.create({ categoryId: otherIncome.id, name: n('SubB'), sortOrder: 1 });
     paymentMethodId = (await orm.PaymentMethod.create({ name: n('PM'), code: `pm_${tag.replace(/[^a-z0-9]/gi, '').toLowerCase()}` })).id;
@@ -113,6 +113,7 @@ SUITE('Items API (ITM-01..06)', () => {
       expect((await edit(id, { name: n('X') }, staff)).status).toBe(403);
       expect((await off(id, staff)).json.error.code).toBe('PERMISSION_DENIED');
       expect((await on(id, staff)).status).toBe(403);
+      expect((await del(id, staff)).status).toBe(403);
     });
     it('lets staff list and read', async () => {
       const id = (await make('StaffReads')).id;
@@ -173,9 +174,7 @@ SUITE('Items API (ITM-01..06)', () => {
     it('validates category and subcategory', async () => {
       const missing = await post(body({ name: n('C1'), categoryId: randomUUID() }));
       expect([missing.status, missing.json.error.code]).toEqual([404, 'CATEGORY_NOT_FOUND']);
-      const exp = await post(body({ name: n('C2'), categoryId: expense.id }));
-      expect([exp.status, exp.json.error.code]).toEqual([422, 'CATEGORY_KIND_MISMATCH']);
-      const dead = await db.orm.public.Category.create({ name: n('Dead'), kind: 'income', sortOrder: 9, status: 'inactive' });
+      const dead = await db.orm.public.Category.create({ name: n('Dead'), sortOrder: 9, status: 'inactive' });
       const inactive = await post(body({ name: n('C3'), categoryId: dead.id }));
       expect([inactive.status, inactive.json.error.code]).toEqual([409, 'CATEGORY_INACTIVE']);
       const noSub = await post(body({ name: n('S1'), subcategoryId: randomUUID() }));
@@ -193,7 +192,9 @@ SUITE('Items API (ITM-01..06)', () => {
   describe('ITM-03 detail', () => {
     it('returns an item (also inactive), 404 for unknown, 422 for a malformed id', async () => {
       const item = await make('Detail', { subcategoryId: sub.id });
-      expect((await get(item.id)).json.data).toMatchObject({ id: item.id, subcategory: { id: sub.id } });
+      const shown = (await get(item.id)).json.data;
+      expect(shown).toMatchObject({ id: item.id, subcategory: { id: sub.id } });
+      expect(shown.allowedActions).toEqual(['edit', 'deactivate', 'delete']);
       await off(item.id);
       const inactive = await get(item.id);
       expect([inactive.status, inactive.json.data.status]).toEqual([200, 'inactive']);
@@ -314,15 +315,13 @@ SUITE('Items API (ITM-01..06)', () => {
       expect((await edit(item.id, { defaultPrice: '-5' })).status).toBe(422);
       const dup = await edit(item.id, { name: other.name.toUpperCase() });
       expect([dup.status, dup.json.error.code]).toEqual([409, 'ITEM_NAME_TAKEN']);
-      const exp = await edit(item.id, { categoryId: expense.id });
-      expect([exp.status, exp.json.error.code]).toEqual([422, 'CATEGORY_KIND_MISMATCH']);
       const wrong = await edit(item.id, { subcategoryId: otherSub.id });
       expect([wrong.status, wrong.json.error.code]).toEqual([422, 'SUBCATEGORY_CATEGORY_MISMATCH']);
       const ghost = await edit(item.id, { categoryId: randomUUID() });
       expect([ghost.status, ghost.json.error.code]).toEqual([404, 'CATEGORY_NOT_FOUND']);
       const missing = await edit(randomUUID(), { name: n('Ghost') });
       expect([missing.status, missing.json.error.code]).toEqual([404, 'ITEM_NOT_FOUND']);
-      const dead = await db.orm.public.Category.create({ name: n('DeadEdit'), kind: 'income', sortOrder: 8, status: 'inactive' });
+      const dead = await db.orm.public.Category.create({ name: n('DeadEdit'), sortOrder: 8, status: 'inactive' });
       expect((await edit(item.id, { categoryId: dead.id })).json.error.code).toBe('CATEGORY_INACTIVE');
       // Renaming to the same name with different case is allowed for the same item.
       expect((await edit(item.id, { name: item.name.toUpperCase() })).status).toBe(200);
@@ -338,6 +337,38 @@ SUITE('Items API (ITM-01..06)', () => {
       const res = await edit(item.id, { name: item.name, defaultPrice: '15.00' });
       expect(res.json.data.updatedAt).toBe(item.updatedAt);
       expect(await db.orm.public.AuditLog.where({ entityId: item.id, action: 'item.updated' }).first()).toBeNull();
+    });
+  });
+
+  describe('ITM-07 delete', () => {
+    it('deletes an unused item, audits it, and 404s afterwards', async () => {
+      const item = await make('Del');
+      const res = await del(item.id);
+      expect([res.status, res.json.data.id]).toEqual([200, item.id]);
+      const audit = await db.orm.public.AuditLog
+        .where({ entityId: item.id, action: 'item.deleted' }).first();
+      expect(audit?.userId).toBe(adminId);
+      expect((await get(item.id)).status).toBe(404);
+      expect((await del(item.id)).status).toBe(404);
+    });
+    it('refuses an item that a transaction references (409 ITEM_IN_USE) and keeps it', async () => {
+      const item = await make('DelUsed');
+      await db.orm.public.Transaction.create({
+        referenceNo: `T-${randomUUID().slice(0, 12)}`, type: 'income', occurredAt: new Date(),
+        categoryId: income.id, itemId: item.id, unitPrice: '5.00', subtotal: '5.00', total: '5.00',
+        paymentMethodId, recordedById: adminId,
+      } as never);
+      const res = await del(item.id);
+      expect([res.status, res.json.error.code]).toEqual([409, 'ITEM_IN_USE']);
+      expect((await get(item.id)).status).toBe(200);
+    });
+    it('403s without item:delete and keeps the item and its audit trail', async () => {
+      const item = await make('DelDenied');
+      expect((await del(item.id, staff)).status).toBe(403);
+      expect((await get(item.id)).status).toBe(200);
+      const audit = await db.orm.public.AuditLog
+        .where({ entityId: item.id, action: 'item.deleted' }).first();
+      expect(audit).toBeNull();
     });
   });
 
@@ -367,8 +398,8 @@ SUITE('Items API (ITM-01..06)', () => {
       const q = `&search=${encodeURIComponent(n('Toggle2'))}`;
       expect((await search(`?${q}`)).json.data).toHaveLength(1);
     });
-    it('refuses to reactivate under an inactive category, an inactive subcategory or an expense category', async () => {
-      const cat = await db.orm.public.Category.create({ name: n('Tmp cat'), kind: 'income', sortOrder: 20 });
+    it('refuses to reactivate under an inactive category, or an inactive subcategory', async () => {
+      const cat = await db.orm.public.Category.create({ name: n('Tmp cat'), sortOrder: 20 });
       const tmpSub = await db.orm.public.Subcategory.create({ categoryId: cat.id, name: n('Tmp sub'), sortOrder: 1 });
       const item = await make('React', { categoryId: cat.id, subcategoryId: tmpSub.id });
       await off(item.id);
@@ -381,17 +412,14 @@ SUITE('Items API (ITM-01..06)', () => {
       await db.orm.public.Category.where({ id: cat.id }).update({ status: 'inactive' });
       const catBlocked = await on(item.id);
       expect([catBlocked.status, catBlocked.json.error.code]).toEqual([409, 'CATEGORY_INACTIVE']);
-      await db.orm.public.Category.where({ id: cat.id }).update({ status: 'active', kind: 'expense' });
-      const kind = await on(item.id);
-      expect([kind.status, kind.json.error.code]).toEqual([422, 'CATEGORY_KIND_MISMATCH']);
-      await db.orm.public.Category.where({ id: cat.id }).update({ kind: 'income' });
+      await db.orm.public.Category.where({ id: cat.id }).update({ status: 'active' });
       expect((await on(item.id)).status).toBe(200);
     });
   });
 
   describe('referential integrity', () => {
     it('never deletes: the category FK is RESTRICT', async () => {
-      const cat = await db.orm.public.Category.create({ name: n('Restrict'), kind: 'income', sortOrder: 30 });
+      const cat = await db.orm.public.Category.create({ name: n('Restrict'), sortOrder: 30 });
       await make('Held', { categoryId: cat.id });
       await expect(db.orm.public.Category.where({ id: cat.id }).delete()).rejects.toBeTruthy();
       expect(await db.orm.public.Item.where({ categoryId: cat.id }).first()).not.toBeNull();

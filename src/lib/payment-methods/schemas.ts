@@ -28,14 +28,14 @@ const codeField = z
   .max(MAX_CODE_LENGTH)
   .regex(CODE_PATTERN, 'Use lowercase letters, digits and underscores only.');
 const descriptionField = z.string().trim().max(MAX_DESCRIPTION_LENGTH);
-const sortOrderField_ = z.number().int().min(0).max(MAX_SORT_ORDER);
+const sortOrderValue = z.number().int().min(0).max(MAX_SORT_ORDER);
 
 /** Unknown keys (id, isActive, status, businessId, ...) are rejected, never ignored. */
 export const paymentMethodCreateSchema = z.strictObject({
   name: nameField,
   code: codeField,
   description: descriptionField.transform(value => (value === '' ? null : value)).optional(),
-  sortOrder: sortOrderField_.optional(),
+  sortOrder: sortOrderValue.optional(),
 });
 
 /** `code` is immutable (a stable identifier); status changes use deactivate/reactivate. */
@@ -46,7 +46,7 @@ export const paymentMethodUpdateSchema = z
       .transform(value => (value === '' ? null : value))
       .nullable()
       .optional(),
-    sortOrder: sortOrderField_.optional(),
+    sortOrder: sortOrderValue.optional(),
   })
   .refine(value => Object.keys(value).length > 0, {
     message: 'Provide at least one field to update.',

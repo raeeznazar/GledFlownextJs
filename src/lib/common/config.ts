@@ -16,6 +16,10 @@ export const CONFIG_DEFAULTS = {
   maxTotal: '9999999999.99',
   maxCsvValues: 100,
   maxDevicesPerUser: 10,
+  /** Longest analytics date range (about three years, the same ceiling as RPT-01). */
+  analyticsMaxRangeDays: 1096,
+  reportExportMaxPerWindow: 20,
+  reportExportWindowSeconds: 60,
 } as const;
 
 type TEnv = Readonly<Record<string, string | undefined>>;
@@ -81,10 +85,38 @@ export interface IAnalyticsConfig {
    * Unconfirmed in the spec, so the default is off (cost, profit and margin are null).
    */
   readonly costEnabled: boolean;
+  /** Longest custom/preset range (in days) the summary, breakdown, items and insights accept. */
+  readonly maxRangeDays: number;
 }
 
 export function readAnalyticsConfig(env: TEnv = process.env): IAnalyticsConfig {
-  return { costEnabled: env['ANALYTICS_COST_ENABLED']?.trim().toLowerCase() === 'true' };
+  return {
+    costEnabled: env['ANALYTICS_COST_ENABLED']?.trim().toLowerCase() === 'true',
+    maxRangeDays: positiveInteger(
+      env['ANALYTICS_MAX_RANGE_DAYS'],
+      CONFIG_DEFAULTS.analyticsMaxRangeDays,
+    ),
+  };
+}
+
+export interface IReportConfig {
+  /** Report downloads one user may start per window (RPT-02 renders are CPU heavy). */
+  readonly exportMaxPerWindow: number;
+  readonly exportWindowMs: number;
+}
+
+export function readReportConfig(env: TEnv = process.env): IReportConfig {
+  return {
+    exportMaxPerWindow: positiveInteger(
+      env['REPORT_EXPORT_MAX_PER_WINDOW'],
+      CONFIG_DEFAULTS.reportExportMaxPerWindow,
+    ),
+    exportWindowMs:
+      positiveNumber(
+        env['REPORT_EXPORT_WINDOW_SECONDS'],
+        CONFIG_DEFAULTS.reportExportWindowSeconds,
+      ) * 1000,
+  };
 }
 
 export interface INotificationConfig {

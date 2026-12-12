@@ -1,8 +1,8 @@
-import { DEFAULT_LIST_STATUSES, ListScope, SortField, type TListScope } from './constants';
+import { DEFAULT_LIST_STATUSES, SortField } from './constants';
 import { isDateOnly, resolvePreset, startOfZonedDay } from './date-range';
 import type { ITransactionFilter, ITransactionSort } from './repository';
 import type { TExportQuery, TListQuery } from './schemas';
-import { scopeUserId } from './scope.service';
+import { isOwnOnly, type IAccessGrant } from './scope.service';
 
 type TFilterQuery = Omit<TListQuery, 'page' | 'limit'> | Omit<TExportQuery, 'format'>;
 
@@ -34,7 +34,7 @@ const parseYmd = (value: string): { year: number; month: number; day: number } =
  */
 export function resolveFilters(
   query: TFilterQuery,
-  scope: TListScope,
+  access: readonly IAccessGrant[],
   userId: string,
   timeZone: string,
 ): IResolvedFilters {
@@ -68,7 +68,7 @@ export function resolveFilters(
   }
 
   const statuses = query.status ?? [...DEFAULT_LIST_STATUSES];
-  const ownScope = scope === ListScope.Own;
+  const ownScope = isOwnOnly(access);
   const recordedByIds = ownScope ? undefined : query.recordedById;
 
   const lists: Array<[string, readonly string[] | undefined]> = [
@@ -98,7 +98,7 @@ export function resolveFilters(
   }
 
   const filter: ITransactionFilter = {
-    scopeUserId: scopeUserId(scope, userId),
+    access,
     search: query.search,
     types: query.type,
     statuses,

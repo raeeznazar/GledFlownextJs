@@ -6,7 +6,15 @@ import { readTransactionConfig } from '../common/config';
 import { csvEscape, safeCell } from './export.service';
 import { computeAllowedActions } from './mapper';
 import { formatReferenceNo } from './reference-number.service';
-import { resolveScope, scopeUserId } from './scope.service';
+import {
+  assertCan,
+  assertCanActOnRow,
+  canRead,
+  isOwnOnly,
+  resolveAccess,
+  resolveScope,
+  scopeUserId,
+} from './scope.service';
 import {
   cancelSchema,
   expenseCreateSchema,
@@ -17,9 +25,10 @@ import { statusForRefunds } from './transaction.service';
 import { toDecimal } from './money';
 import type { TTransactionRow } from './repository';
 
+const USER = 'u1';
 const row = (over: Partial<Record<string, unknown>>): TTransactionRow =>
   ({
-    type: 'income', status: 'completed', total: '450.00', refundedAmount: '0.00', ...over,
+    type: 'income', status: 'completed', total: '450.00', refundedAmount: '0.00', recordedById: 'u1', ...over,
   }) as unknown as TTransactionRow;
 
 describe('reference numbers', () => {
@@ -53,23 +62,35 @@ describe('refund status', () => {
 });
 
 describe('allowedActions', () => {
-  const all = ['transaction:edit', 'transaction:cancel', 'transaction:create'];
+  it('limits _own edit and cancel to records the caller recorded', () => {
+    const own = ['transaction:edit_own', 'transaction:cancel_own'];
+    expect(computeAllowedActions(row({}), own, 0, USER)).toEqual(['edit', 'cancel']);
+    expect(computeAllowedActions(row({ recordedById: 'other' }), own, 0, USER)).toEqual([]);
+    expect(computeAllowedActions(row({ recordedById: 'other' }), ['transaction:edit_all'], 0, USER)).toEqual(['edit']);
+  });
+  const all = ['transaction:edit_all', 'transaction:cancel_all', 'transaction:refund'];
   it('offers edit, cancel and refund on a fresh income', () => {
-    expect(computeAllowedActions(row({}), all, 0)).toEqual(['edit', 'cancel', 'refund']);
+    expect(computeAllowedActions(row({}), all, 0, USER)).toEqual(['edit', 'cancel', 'refund']);
   });
   it('blocks cancel when active refunds exist', () => {
-    expect(computeAllowedActions(row({ status: 'partially_refunded', refundedAmount: '150.00' }), all, 1)).toEqual([
+    expect(computeAllowedActions(row({ status: 'partially_refunded', refundedAmount: '150.00' }), all, 1, USER)).toEqual([
       'edit', 'cancel_blocked_by_refunds', 'refund',
     ]);
   });
   it('offers nothing for cancelled, and no refund when fully refunded or not income', () => {
-    expect(computeAllowedActions(row({ status: 'cancelled' }), all, 0)).toEqual([]);
-    expect(computeAllowedActions(row({ status: 'refunded', refundedAmount: '450.00' }), all, 2)).not.toContain('refund');
-    expect(computeAllowedActions(row({ type: 'expense' }), all, 0)).toEqual(['edit', 'cancel']);
-    expect(computeAllowedActions(row({ type: 'refund' }), all, 0)).toEqual(['edit', 'cancel']);
+    expect(computeAllowedActions(row({ status: 'cancelled' }), all, 0, USER)).toEqual([]);
+    expect(computeAllowedActions(row({ status: 'refunded', refundedAmount: '450.00' }), all, 2, USER)).not.toContain('refund');
+    expect(computeAllowedActions(row({ type: 'refund' }), all, 0, USER)).toEqual(['edit', 'cancel']);
+  });
+  it('governs an expense by the expense permissions only', () => {
+    const expense = row({ type: 'expense' });
+    expect(computeAllowedActions(expense, all, 0, USER)).toEqual([]);
+    expect(computeAllowedActions(expense, ['expense:edit_all', 'expense:cancel_all'], 0, USER)).toEqual(['edit', 'cancel']);
+    expect(computeAllowedActions(row({}), ['expense:edit_all', 'expense:cancel_all'], 0, USER)).toEqual([]);
   });
   it('respects the caller permissions', () => {
-    expect(computeAllowedActions(row({}), ['transaction:create'], 0)).toEqual(['refund']);
+    expect(computeAllowedActions(row({}), ['transaction:refund'], 0, USER)).toEqual(['refund']);
+    expect(computeAllowedActions(row({}), ['transaction:create'], 0, USER)).toEqual([]);
   });
 });
 
@@ -141,5 +162,48 @@ describe('idempotency retention', () => {
     expect(readTransactionConfig().idempotencyTtlMs).toBe(7 * 24 * 3600_000);
     process.env['IDEMPOTENCY_KEY_TTL_HOURS'] = '-5';
     expect(readTransactionConfig().idempotencyTtlMs).toBe(7 * 24 * 3600_000);
+  });
+});
+
+describe('type-aware access', () => {
+  const USER_ID = 'u1';
+
+  it('resolves the scope per type: expenses use expense permissions', () => {
+    expect(resolveScope(['expense:view_all'], 'expense')).toBe('all');
+    expect(resolveScope(['expense:view_own'], 'expense')).toBe('own');
+    expect(resolveScope(['transaction:view_all'], 'expense')).toBeNull();
+    expect(resolveScope(['expense:view_all'], 'income')).toBeNull();
+    expect(resolveScope(['transaction:view_own'], 'refund')).toBe('own');
+  });
+
+  it('builds one grant per readable group, and none without read access', () => {
+    expect(resolveAccess(['transaction:create'], USER_ID)).toEqual([]);
+    expect(resolveAccess(['transaction:view_all', 'expense:view_own'], USER_ID)).toEqual([
+      { types: ['income', 'refund'], ownerId: null },
+      { types: ['expense'], ownerId: USER_ID },
+    ]);
+  });
+
+  it('reads a row only inside a grant', () => {
+    const grants = resolveAccess(['expense:view_own'], USER_ID);
+    expect(isOwnOnly(grants)).toBe(true);
+    expect(canRead(grants, { type: 'expense', recordedById: USER_ID })).toBe(true);
+    expect(canRead(grants, { type: 'expense', recordedById: 'other' })).toBe(false);
+    expect(canRead(grants, { type: 'income', recordedById: USER_ID })).toBe(false);
+  });
+
+  it('refuses editing or cancelling someone else\'s record with only the _own permission', () => {
+    const mine = { type: 'expense' as const, recordedById: USER_ID };
+    const theirs = { type: 'expense' as const, recordedById: 'other' };
+    expect(() => assertCanActOnRow(['expense:edit_own'], USER_ID, mine, 'Edit')).not.toThrow();
+    expect(() => assertCanActOnRow(['expense:edit_own'], USER_ID, theirs, 'Edit')).toThrow(/permission/);
+    expect(() => assertCanActOnRow(['expense:cancel_all'], USER_ID, theirs, 'Cancel')).not.toThrow();
+    expect(() => assertCanActOnRow(['transaction:cancel_all'], USER_ID, mine, 'Cancel')).toThrow(/permission/);
+  });
+
+  it('demands the permission of the row type for a write', () => {
+    expect(() => assertCan(['transaction:create'], 'expense', 'Create')).toThrow(/permission/);
+    expect(() => assertCan(['expense:create'], 'income', 'Create')).toThrow(/permission/);
+    expect(() => assertCan(['expense:delete'], 'expense', 'Delete')).not.toThrow();
   });
 });

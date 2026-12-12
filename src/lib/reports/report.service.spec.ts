@@ -6,6 +6,7 @@ const analytics = vi.hoisted(() => ({
   getBreakdown: vi.fn(),
   getItemRankings: vi.fn(),
 }));
+const repo = vi.hoisted(() => ({ aggregateExpenseSubcategories: vi.fn() }));
 const config = vi.hoisted(() => ({ costEnabled: false }));
 
 vi.mock('@/prisma/db', () => ({
@@ -18,6 +19,7 @@ vi.mock('@/prisma/db', () => ({
 }));
 vi.mock('../analytics/analytics.service', () => analytics);
 vi.mock('../analytics/repository', () => ({
+  aggregateExpenseSubcategories: repo.aggregateExpenseSubcategories,
   findLargestExpenses: vi.fn(async () => [
     { amount: '42000', categoryId: 'c', categoryName: 'Rent', subcategoryName: null, payeeName: 'Landlord', occurredOn: '2026-09-05' },
   ]),
@@ -26,7 +28,8 @@ vi.mock('../common/config', () => ({ readAnalyticsConfig: () => ({ costEnabled: 
 
 import { generateReport } from './report.service';
 
-const actor = { userId: 'u1', timeZone: 'Asia/Kolkata' };
+const FULL = ['analytics:view', 'transaction:view_all', 'expense:view_all'];
+const actor = { userId: 'u1', timeZone: 'Asia/Kolkata', permissions: FULL };
 const NOW = new Date('2026-09-23T05:30:00Z');
 const base = { compare: 'previous_period' as const, dateFrom: '2026-09-01', dateTo: '2026-09-23' };
 const metric = (value: string) => ({ value, previous: '0.00', changePct: null, direction: 'up' });
@@ -34,6 +37,10 @@ const metric = (value: string) => ({ value, previous: '0.00', changePct: null, d
 beforeEach(() => {
   vi.clearAllMocks();
   config.costEnabled = false;
+  repo.aggregateExpenseSubcategories.mockResolvedValue([
+    { categoryName: 'Paper', subcategoryName: 'A4', value: '45.00', previous: '30.00', categoryValue: '60.00' },
+    { categoryName: 'Paper', subcategoryName: null, value: '15.00', previous: '0.00', categoryValue: '60.00' },
+  ]);
   analytics.getSummary.mockImplementation(async (_a, query) => ({
     metrics: Object.fromEntries(query.metrics.map((m: string) => [m, metric('100.00')])),
     largestExpense: { amount: '42000.00', category: { id: 'c', name: 'Rent' }, occurredOn: '2026-09-05' },
@@ -95,15 +102,24 @@ describe('generateReport', () => {
     expect(analytics.getSummary).not.toHaveBeenCalled();
   });
 
-  it('expense report: summary shape, subcategory expansion and largest expenses', async () => {
+  it('expense report: one grouped subcategory query, no per-category breakdown calls', async () => {
+    const report = await generateReport(actor, 'expense', base, NOW);
+    expect(repo.aggregateExpenseSubcategories).toHaveBeenCalledTimes(1);
+    expect(analytics.getBreakdown.mock.calls.filter(c => c[1].dimension === 'subcategory')).toEqual([]);
+    expect(analytics.getBreakdown).toHaveBeenCalledTimes(1);
+    expect(report.sections[1]?.rows).toEqual([
+      ['Paper', 'A4', '45.00', 75, 50],
+      ['Paper', 'No subcategory', '15.00', 25, null],
+    ]);
+  });
+
+  it('expense report: summary shape and largest expenses', async () => {
     const report = await generateReport(actor, 'expense', base, NOW);
     expect(report.summary).toMatchObject({
       averageDailyExpense: '100.00',
       largestExpense: { amount: '42000.00', category: 'Rent', occurredOn: '2026-09-05' },
     });
     expect(report.sections.map(s => s.key)).toEqual(['byCategory', 'bySubcategory', 'series', 'largestExpenses']);
-    const subCall = analytics.getBreakdown.mock.calls.find(c => c[1].dimension === 'subcategory');
-    expect(subCall?.[1]).toMatchObject({ categoryId: 'c1', type: 'expense' });
     expect(report.sections[3]?.rows[0]).toEqual(['2026-09-05', 'Rent', null, 'Landlord', '42000.00']);
   });
 
@@ -137,5 +153,60 @@ describe('generateReport', () => {
       ['2026-09-01', '200.00', '50.00', 25],
       ['2026-09-02', '0.00', '0.00', null],
     ]);
+  });
+});
+
+describe('report access', () => {
+  const asActor = (permissions: string[]) => ({ ...actor, permissions });
+
+  it.each([
+    ['revenue', ['analytics:view']],
+    ['revenue', ['transaction:view_all']],
+    ['expense', ['analytics:view', 'transaction:view_all']],
+    ['profitability', ['analytics:view', 'transaction:view_all']],
+    ['expense', ['analytics:view', 'expense:view_all']],
+  ] as const)('403s a %s report for %j', async (type, permissions) => {
+    await expect(generateReport(asActor([...permissions]), type, base, NOW)).rejects.toMatchObject({
+      status: 403,
+      code: 'PERMISSION_DENIED',
+    });
+    expect(analytics.getSummary).not.toHaveBeenCalled();
+  });
+
+  it('lets the financials pair build the revenue report without expense access', async () => {
+    const report = await generateReport(
+      asActor(['analytics:view', 'transaction:view_all']),
+      'revenue',
+      base,
+      NOW,
+    );
+    expect(report.reportType).toBe('revenue');
+  });
+});
+
+describe('profitability item table cap', () => {
+  it('flags the table as truncated when more items exist than the cap', async () => {
+    config.costEnabled = true;
+    analytics.getItemRankings.mockImplementation(async (_a, query) => ({
+      items: Array.from({ length: 100 }, (_, i) => ({
+        item: { id: `i${query.page}-${i}`, name: 'Print', itemType: 'service' },
+        quantity: '1', netRevenue: '1.00', cost: '0.50', profit: '0.50', marginPct: 50,
+      })),
+      meta: { totalPages: 7, total: 650 },
+    }));
+    const report = await generateReport(actor, 'profitability', base, NOW);
+    const table = report.sections.find(s => s.key === 'itemProfitability');
+    expect(table?.rows).toHaveLength(500);
+    expect(table?.truncated).toMatchObject({ shown: 500, total: 650 });
+  });
+
+  it('adds no truncation note when every item fits', async () => {
+    config.costEnabled = true;
+    analytics.getItemRankings.mockResolvedValue({
+      items: [{ item: { id: 'i', name: 'Print', itemType: 'service' }, quantity: '1', netRevenue: '1.00', cost: null, profit: null, marginPct: null }],
+      meta: { totalPages: 1, total: 1 },
+    });
+    const report = await generateReport(actor, 'profitability', base, NOW);
+    expect(report.sections.find(s => s.key === 'itemProfitability')?.truncated).toBeUndefined();
   });
 });

@@ -10,6 +10,8 @@ export interface IReportSection {
   readonly rows: readonly (readonly TCell[])[];
   /** Present when the section cannot be produced (e.g. item cost data is not available). */
   readonly unavailable?: { readonly code: string; readonly message: string };
+  /** Present when the rows are a capped subset; says how many exist. */
+  readonly truncated?: { readonly shown: number; readonly total: number; readonly message: string };
 }
 
 export interface IReportDocument {

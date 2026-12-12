@@ -93,19 +93,6 @@
     "namespaces": {
       "public": {
         "enum": {
-          "CategoryKind": {
-            "codecId": "pg/text@1",
-            "members": [
-              {
-                "name": "income",
-                "value": "income"
-              },
-              {
-                "name": "expense",
-                "value": "expense"
-              }
-            ]
-          },
           "DayClosingStatus": {
             "codecId": "pg/text@1",
             "members": [
@@ -582,19 +569,6 @@
                   "kind": "scalar"
                 }
               },
-              "kind": {
-                "nullable": false,
-                "type": {
-                  "codecId": "pg/text@1",
-                  "kind": "scalar"
-                },
-                "valueSet": {
-                  "entityKind": "enum",
-                  "entityName": "CategoryKind",
-                  "namespaceId": "public",
-                  "plane": "domain"
-                }
-              },
               "name": {
                 "nullable": false,
                 "type": {
@@ -701,9 +675,6 @@
                 "id": {
                   "column": "id"
                 },
-                "kind": {
-                  "column": "kind"
-                },
                 "name": {
                   "column": "name"
                 },
@@ -726,6 +697,16 @@
           },
           "Customer": {
             "fields": {
+              "company": {
+                "nullable": true,
+                "type": {
+                  "codecId": "sql/varchar@1",
+                  "kind": "scalar",
+                  "typeParams": {
+                    "length": 120
+                  }
+                }
+              },
               "createdAt": {
                 "nullable": false,
                 "type": {
@@ -840,6 +821,9 @@
             },
             "storage": {
               "fields": {
+                "company": {
+                  "column": "company"
+                },
                 "createdAt": {
                   "column": "created_at"
                 },
@@ -2729,7 +2713,7 @@
                   "codecId": "sql/varchar@1",
                   "kind": "scalar",
                   "typeParams": {
-                    "length": 500
+                    "length": 2000
                   }
                 }
               },
@@ -4028,11 +4012,6 @@
             "categories": {
               "checks": [
                 {
-                  "expression": "\"kind\" IN ('income', 'expense')",
-                  "name": "categories_kind_check_b41c5ee8",
-                  "prefix": "categories_kind_check"
-                },
-                {
                   "expression": "\"status\" IN ('active', 'inactive')",
                   "name": "categories_status_check_11063666",
                   "prefix": "categories_status_check"
@@ -4060,17 +4039,6 @@
                   "codecId": "pg/uuid@1",
                   "dataType": "pg/uuid",
                   "nullable": false
-                },
-                "kind": {
-                  "codecId": "pg/text@1",
-                  "dataType": "pg/text",
-                  "nullable": false,
-                  "valueSet": {
-                    "entityKind": "valueSet",
-                    "entityName": "CategoryKind",
-                    "namespaceId": "public",
-                    "plane": "storage"
-                  }
                 },
                 "name": {
                   "codecId": "sql/varchar@1",
@@ -4121,19 +4089,18 @@
               "foreignKeys": [],
               "indexes": [
                 {
-                  "expression": "kind, lower(name)",
-                  "name": "categories_kind_name_lower_unique_db7d4847",
-                  "prefix": "categories_kind_name_lower_unique",
+                  "expression": "lower(name)",
+                  "name": "categories_name_lower_unique_e40b0be1",
+                  "prefix": "categories_name_lower_unique",
                   "unique": true
                 },
                 {
                   "columns": [
-                    "kind",
                     "status",
                     "sort_order"
                   ],
-                  "name": "categories_kind_status_sort_order_idx_70aac699",
-                  "prefix": "categories_kind_status_sort_order_idx",
+                  "name": "categories_status_sort_order_idx_1021e84e",
+                  "prefix": "categories_status_sort_order_idx",
                   "unique": false
                 }
               ],
@@ -4153,6 +4120,14 @@
                 }
               ],
               "columns": {
+                "company": {
+                  "codecId": "sql/varchar@1",
+                  "dataType": "pg/varchar",
+                  "nullable": true,
+                  "typeParams": {
+                    "length": 120
+                  }
+                },
                 "created_at": {
                   "codecId": "pg/timestamptz-date@1",
                   "dataType": "pg/timestamptz",
@@ -6009,7 +5984,7 @@
                   "dataType": "pg/varchar",
                   "nullable": true,
                   "typeParams": {
-                    "length": 500
+                    "length": 2000
                   }
                 },
                 "status": {
@@ -6895,13 +6870,6 @@
             }
           },
           "valueSet": {
-            "CategoryKind": {
-              "kind": "valueSet",
-              "values": [
-                "income",
-                "expense"
-              ]
-            },
             "DayClosingStatus": {
               "kind": "valueSet",
               "values": [
@@ -6981,7 +6949,7 @@
         "kind": "postgres-schema"
       }
     },
-    "storageHash": "d89cc69ab6633d0bef4ce4afbda2d11a1e90c4b3cc8e444b07162b05481f6b4c"
+    "storageHash": "fb4c7fb44d065330730ea2fe8387c0d1d17d967171f21ef0ecf27240141c68c4"
   },
   "execution": {
     "executionHash": "7de859699d2a8bee543301f1d5e30309c493bc6203d0cf19063f77a798fa77e1",

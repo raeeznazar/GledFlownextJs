@@ -45,18 +45,19 @@ export function Modal({ open, onClose, title, description, children, footer, siz
       aria-labelledby={title ? "modal-title" : undefined}
     >
       <div
-        className="absolute inset-0 bg-slate-950/50 backdrop-blur-[2px]"
+        className="absolute inset-0 bg-[#0b0c0f]/45 backdrop-blur-sm"
         onClick={onClose}
         aria-hidden
       />
       <div
         className={cn(
-          "relative max-h-[calc(100dvh-2rem)] w-full overflow-y-auto rounded-[var(--radius-lg)] bg-card shadow-md animate-in",
+          "relative max-h-[calc(100dvh-2rem)] w-full overflow-y-auto animate-in",
+          "rounded-[var(--radius-lg)] border border-border bg-card shadow-md",
           sizeClasses[size]
         )}
       >
         {(title || description) && (
-          <div className="flex items-start justify-between gap-4 px-6 pt-6 pb-4">
+          <div className="flex items-start justify-between gap-4 px-7 pt-7 pb-4">
             <div className="flex flex-col gap-1">
               {title && (
                 <h2 id="modal-title" className="text-h3 text-ink">
@@ -75,7 +76,7 @@ export function Modal({ open, onClose, title, description, children, footer, siz
             </button>
           </div>
         )}
-        <div className="px-6 pb-6">{children}</div>
+        <div className="px-7 pb-7">{children}</div>
         {footer && (
           <div className="flex items-center justify-end gap-2 px-6 py-4 border-t border-border rounded-b-[var(--radius-lg)]">
             {footer}

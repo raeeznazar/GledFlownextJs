@@ -34,6 +34,7 @@ import {
   hasLoginIdentifier,
   LOGIN_IDENTIFIER_REQUIRED_ERRORS,
   permissionKeysSchema,
+  USER_NAME_MAX_LENGTH,
   usernameFieldSchema,
 } from "@/lib/users/schemas";
 import { detectUniqueViolation } from "@/lib/users/unique-violation";
@@ -113,7 +114,7 @@ export async function GET(req: NextRequest) {
 }
 
 const createUserSchema = z.object({
-  name: z.string().trim().min(2, "NAME_TOO_SHORT").max(100, "NAME_TOO_LONG"),
+  name: z.string().trim().min(2, "NAME_TOO_SHORT").max(USER_NAME_MAX_LENGTH, "NAME_TOO_LONG"),
   email: emailFieldSchema.nullable().optional(),
   username: usernameFieldSchema.nullable().optional(),
   phone: z.string().trim().nullable().optional(),

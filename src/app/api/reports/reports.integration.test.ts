@@ -81,14 +81,16 @@ SUITE('Reports (RPT-01, RPT-02)', () => {
 
   beforeAll(async () => {
     const orm = db.orm.public;
-    await makeUser('viewer', ['analytics:view', 'report:view']);
-    await makeUser('exporter', ['analytics:view', 'report:view', 'report:export']);
+    const full = ['analytics:view', 'transaction:view_all', 'expense:view_all'];
+    await makeUser('viewer', [...full, 'report:view']);
+    await makeUser('financialsOnly', ['analytics:view', 'transaction:view_all', 'report:view']);
+    await makeUser('exporter', [...full, 'report:view', 'report:export']);
     await makeUser('analyticsOnly', ['analytics:view']);
     await clearWindow();
     paymentMethodId = (await orm.PaymentMethod.create({ name: `Rpt PM ${tag}`, code: `r${tag}`, sortOrder: 9000 } as never)).id;
-    incCat = (await orm.Category.create({ name: `Printing ${tag}`, kind: 'income', sortOrder: 1 })).id;
-    const paper = (await orm.Category.create({ name: `Paper ${tag}`, kind: 'expense', sortOrder: 1 })).id;
-    const rent = (await orm.Category.create({ name: `Rent ${tag}`, kind: 'expense', sortOrder: 2 })).id;
+    incCat = (await orm.Category.create({ name: `Printing ${tag}`, sortOrder: 1 })).id;
+    const paper = (await orm.Category.create({ name: `Paper ${tag}`, sortOrder: 1 })).id;
+    const rent = (await orm.Category.create({ name: `Rent ${tag}`, sortOrder: 2 })).id;
     const item = (await orm.Item.create({ name: `Alpha ${tag}`, itemType: 'service', categoryId: incCat, defaultPrice: '10.00' } as never)).id;
 
     const i1 = (await txn({ type: 'income', total: '100.00', occurredAt: at('2018-06-03', 10), categoryId: incCat, itemId: item })).id;
@@ -115,6 +117,12 @@ SUITE('Reports (RPT-01, RPT-02)', () => {
       expect((await call(reportGet as THandler, 'reports/revenue', `?${RANGE}`, 'nope', { reportType: 'revenue' })).status).toBe(401);
       const denied = await json(await call(reportGet as THandler, 'reports/revenue', `?${RANGE}`, tokens['analyticsOnly'], { reportType: 'revenue' }));
       expect([denied.status, denied.json.error.code]).toEqual([403, 'PERMISSION_DENIED']);
+    });
+    it('403 for report:view without the all-scope financial permissions (expense needs expense:view_all)', async () => {
+      const revenue = await json(await call(reportGet as THandler, 'reports/revenue', `?${RANGE}`, tokens['financialsOnly'], { reportType: 'revenue' }));
+      expect(revenue.status).toBe(200);
+      const expense = await json(await call(reportGet as THandler, 'reports/expense', `?${RANGE}`, tokens['financialsOnly'], { reportType: 'expense' }));
+      expect([expense.status, expense.json.error.code]).toEqual([403, 'PERMISSION_DENIED']);
     });
     it('export needs report:export (report:view is not enough)', async () => {
       const q = `?${RANGE}&format=csv`;

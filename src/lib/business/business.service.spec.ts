@@ -4,6 +4,7 @@ const store = vi.hoisted(() => ({
   first: vi.fn(),
   update: vi.fn(),
   lockedFirst: vi.fn(),
+  closingFirst: vi.fn(),
 }));
 const audit = vi.hoisted(() => ({ recordAudit: vi.fn() }));
 
@@ -14,7 +15,9 @@ vi.mock('@/prisma/db', () => {
     forUpdate: () => ({ first: store.lockedFirst }),
     where: () => ({ update: store.update }),
   };
-  const host = { orm: { public: { BusinessSettings: settings } } };
+  const host = {
+    orm: { public: { BusinessSettings: settings, DayClosing: { first: store.closingFirst } } },
+  };
   return { db: { ...host, transaction: (work: (tx: typeof host) => unknown) => work(host) } };
 });
 vi.mock('../common/audit.service', () => audit);
@@ -64,6 +67,16 @@ describe('getBusiness', () => {
 });
 
 describe('updateBusiness', () => {
+  it('refuses a timezone change once a day has been closed', async () => {
+    store.lockedFirst.mockResolvedValue(row);
+    store.closingFirst.mockResolvedValue({ id: 'dc-1' });
+    await expect(updateBusiness(context, { timezone: 'UTC' })).rejects.toMatchObject({
+      status: 409,
+      code: BusinessErrorCode.TimezoneLocked,
+    });
+    expect(store.update).not.toHaveBeenCalled();
+  });
+
   it('writes only the changed fields and audits old/new values', async () => {
     store.lockedFirst.mockResolvedValue(row);
     store.update.mockResolvedValue({ ...row, name: 'New Name' });

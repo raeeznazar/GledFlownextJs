@@ -8,6 +8,7 @@ import {
 import { toZonedIso } from './date-range';
 import { formatMoney, formatQuantity, toDecimal, ZERO, type TDecimal } from './money';
 import type { TTransactionRow } from './repository';
+import { canActOnRow } from './scope.service';
 
 type TRefundRow = {
   readonly id: string;
@@ -21,6 +22,7 @@ type TRefundRow = {
 export interface IDetailContext {
   readonly timeZone: string;
   readonly permissions: readonly string[];
+  readonly userId: string;
   readonly refunds: readonly TRefundRow[];
   readonly editCount: number;
 }
@@ -142,22 +144,23 @@ export function computeAllowedActions(
   row: TTransactionRow,
   permissions: readonly string[],
   activeRefundCount: number,
+  userId: string,
 ): TTransactionAction[] {
   if (row.status === TransactionStatus.Cancelled) {
     return [];
   }
   const actions: TTransactionAction[] = [];
-  if (permissions.includes(TransactionPermission.Edit)) {
+  if (canActOnRow(permissions, userId, row, 'Edit')) {
     actions.push(TransactionAction.Edit);
   }
-  if (permissions.includes(TransactionPermission.Cancel)) {
+  if (canActOnRow(permissions, userId, row, 'Cancel')) {
     actions.push(
       row.type === TransactionType.Income && activeRefundCount > 0
         ? TransactionAction.CancelBlockedByRefunds
         : TransactionAction.Cancel,
     );
   }
-  if (permissions.includes(TransactionPermission.Create) && refundableAmountOf(row).gt(0)) {
+  if (permissions.includes(TransactionPermission.Refund) && refundableAmountOf(row).gt(0)) {
     actions.push(TransactionAction.Refund);
   }
   return actions;
@@ -173,7 +176,7 @@ export const toRefundSummary = (row: TTransactionRow): IRefundSummary | null =>
 
 /** TransactionDetail (spec TXN-03). Never exposes credential-bearing user fields. */
 export function toDetail(row: TTransactionRow, context: IDetailContext): ITransactionDetail {
-  const { timeZone, permissions, refunds, editCount } = context;
+  const { timeZone, permissions, userId, refunds, editCount } = context;
   const isIncome = row.type === TransactionType.Income;
   const activeRefundCount = refunds.filter(
     refund => refund.status !== TransactionStatus.Cancelled,
@@ -231,7 +234,7 @@ export function toDetail(row: TTransactionRow, context: IDetailContext): ITransa
             reason: row.cancelledReason,
           }
         : null,
-    allowedActions: computeAllowedActions(row, permissions, activeRefundCount),
+    allowedActions: computeAllowedActions(row, permissions, activeRefundCount, userId),
   };
 }
 

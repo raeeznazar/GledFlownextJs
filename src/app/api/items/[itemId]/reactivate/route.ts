@@ -11,7 +11,7 @@ interface IRouteParams {
 
 // ITM-06 — Reactivate an item (no request body; items are never deleted).
 export function POST(req: NextRequest, { params }: IRouteParams): Promise<NextResponse> {
-  return handleRoute(req, [ItemPermission.Manage], async ({ audit, requestId }) => {
+  return handleRoute(req, [ItemPermission.Deactivate], async ({ audit, requestId }) => {
     const id = parseId((await params).itemId, 'itemId');
     return success(await reactivateItem(audit, id), requestId);
   });

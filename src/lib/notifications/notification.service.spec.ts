@@ -12,12 +12,14 @@ const repo = vi.hoisted(() => ({
   upsertDevice: vi.fn(),
 }));
 const audit = vi.hoisted(() => ({ recordAudit: vi.fn() }));
+const log = vi.hoisted(() => ({ logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn() } }));
 
 vi.mock('@/prisma/db', () => ({
   db: { transaction: (work: (tx: object) => unknown) => work({}) },
 }));
 vi.mock('./repository', () => repo);
 vi.mock('../common/audit.service', () => audit);
+vi.mock('../logger', () => log);
 
 import type { IAuditContext } from '../common/audit.service';
 
@@ -96,6 +98,31 @@ describe('markAllRead', () => {
   it('returns the updated count', async () => {
     repo.markAllNotificationsRead.mockResolvedValue(5);
     await expect(markAllRead('user-a')).resolves.toEqual({ updatedCount: 5 });
+  });
+});
+
+describe('registerDevice token reassignment', () => {
+  const input = { pushToken: 'ExponentPushToken[moved]', platform: 'ios' as const };
+  const row = { id: 'd9', platform: 'ios', isActive: true, createdAt: created, userId: 'user-a' };
+
+  it('logs a warning (without the token) when a token moves from another user', async () => {
+    repo.findDeviceByToken.mockResolvedValue({ ...row, userId: 'user-b' });
+    repo.upsertDevice.mockResolvedValue(row);
+    await registerDevice(context, input);
+    expect(log.logger.warn).toHaveBeenCalledTimes(1);
+    const [message, meta] = log.logger.warn.mock.calls[0] ?? [];
+    expect(message).toMatch(/reassigned/i);
+    expect(meta).toMatchObject({ deviceId: 'd9', fromUserId: 'user-b', toUserId: 'user-a' });
+    expect(JSON.stringify(meta)).not.toContain('ExponentPushToken');
+  });
+
+  it('does not warn for a first registration or a refresh by the same user', async () => {
+    repo.upsertDevice.mockResolvedValue(row);
+    repo.findDeviceByToken.mockResolvedValue(null);
+    await registerDevice(context, input);
+    repo.findDeviceByToken.mockResolvedValue(row);
+    await registerDevice(context, input);
+    expect(log.logger.warn).not.toHaveBeenCalled();
   });
 });
 

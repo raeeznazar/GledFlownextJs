@@ -4,14 +4,14 @@ import { recordAudit, type IAuditContext } from '../common/audit.service';
 import { invalidatingSummaries } from '../dashboard/summary-cache';
 
 import { BUSINESS_AUDIT_ENTITY, BusinessAuditAction } from './constants';
-import { alreadySetup, settingsMissing } from './errors';
+import { alreadySetup, settingsMissing, timezoneLocked } from './errors';
 import { toBusinessJson, toBusinessUpdateJson } from './mapper';
 import type { TBusinessSetup, TBusinessUpdate } from './schemas';
 
 const PROFILE_FIELDS = ['name', 'businessType', 'currency', 'timezone'] as const;
 
 /** BIZ-01 — the singleton row; never created here, never selected by a client-supplied id. */
-export async function getBusiness() {
+export async function getBusiness(): Promise<ReturnType<typeof toBusinessJson>> {
   const row = await db.orm.public.BusinessSettings.first();
   if (!row) {
     throw settingsMissing();
@@ -40,6 +40,10 @@ function updateBusinessCommitted(audit: IAuditContext, input: TBusinessUpdate) {
     }
     if (Object.keys(patch).length === 0) {
       return toBusinessUpdateJson(current); // nothing changed: no write, no audit row
+    }
+    if (patch.timezone !== undefined && (await tx.orm.public.DayClosing.first())) {
+      // The day-closing guard resolves business days in the current timezone (see guard.ts).
+      throw timezoneLocked();
     }
     const saved = await tx.orm.public.BusinessSettings.where({ id: current.id }).update(patch);
     if (!saved) {

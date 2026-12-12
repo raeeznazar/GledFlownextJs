@@ -1,6 +1,7 @@
 {
   "info": {
     "name": "Gled Flow - Analytics (ANL-01..ANL-06)",
+    "description": "summary, breakdown, items and insights reject a custom range longer than ANALYTICS_MAX_RANGE_DAYS (default 1096 days) with 422 VALIDATION_FAILED (field detail code OUT_OF_RANGE).",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [

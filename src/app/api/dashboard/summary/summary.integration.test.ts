@@ -120,10 +120,10 @@ SUITE('Dashboard summary (DSH-01)', () => {
     await makeUser('noAnalytics', await roleWith('noAnalytics', ['dashboard:view', 'transaction:view_all']));
     await makeUser('noViewAll', await roleWith('noViewAll', ['dashboard:view', 'analytics:view', 'transaction:view_own']));
     await makeUser('dashOnly', await roleWith('dashOnly', ['dashboard:view']));
-    await makeUser('writer', await roleWith('writer', [...all, 'transaction:create', 'transaction:cancel']));
+    await makeUser('writer', await roleWith('writer', [...all, 'transaction:create', 'transaction:cancel_all']));
     cash = (await orm.PaymentMethod.create({ name: `Cash ${tag}`, code: `cash_${tag}` })).id;
     upi = (await orm.PaymentMethod.create({ name: `UPI ${tag}`, code: `upi_${tag}` })).id;
-    categoryId = (await orm.Category.create({ name: `DshCat ${tag}`, kind: 'income', sortOrder: 1 })).id;
+    categoryId = (await orm.Category.create({ name: `DshCat ${tag}`, sortOrder: 1 })).id;
     cancelled.cancelledById = ids['admin'];
 
     // Isolation from earlier runs of this very suite.

@@ -16,7 +16,11 @@ export interface IAuditLogDto {
   readonly action: string;
   /** The code actually stored (`transaction.updated`). */
   readonly event: string;
-  readonly actor: { readonly id: string; readonly name: string; readonly email: string | null } | null;
+  readonly actor: {
+    readonly id: string;
+    readonly name: string;
+    readonly email: string | null;
+  } | null;
   readonly oldValue: Record<string, unknown> | null;
   readonly newValue: Record<string, unknown> | null;
   readonly reason: string | null;

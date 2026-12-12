@@ -4,7 +4,15 @@ import { useState } from "react";
 import { Drawer } from "@/components/ui/Drawer";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
+import { PhoneInput } from "@/components/ui/phone-input";
+import { isValidPhone } from "@/lib/phone";
 import { Label } from "@/components/ui/Label";
+import {
+  CUSTOMER_NOTES_MAX_LENGTH,
+  EMAIL_MAX_LENGTH,
+  isValidEmail,
+  sanitizeFreeText,
+} from "@/lib/text-input";
 import { useCreateCustomer } from "@/hooks/use-customers";
 
 export function AddCustomerModal({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -12,7 +20,7 @@ export function AddCustomerModal({ open, onClose }: { open: boolean; onClose: ()
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [notes, setNotes] = useState("");
-  const [errors, setErrors] = useState<{ name?: string; phone?: string }>({});
+  const [errors, setErrors] = useState<{ name?: string; phone?: string; email?: string }>({});
 
   const createCustomer = useCreateCustomer();
 
@@ -32,12 +40,13 @@ export function AddCustomerModal({ open, onClose }: { open: boolean; onClose: ()
   const handleSubmit = () => {
     const nextErrors: typeof errors = {};
     if (!name.trim()) nextErrors.name = "Name is required";
-    if (phone.trim().length < 7) nextErrors.phone = "Enter a valid phone number";
+    if (!isValidPhone(phone)) nextErrors.phone = "Enter a valid phone number";
+    if (email && !isValidEmail(email)) nextErrors.email = "Enter a valid email address";
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length) return;
 
     createCustomer.mutate(
-      { name, phone, email: email || undefined, notes: notes || undefined },
+      { name, phone, email: email || undefined, notes: notes.trim() || undefined },
       { onSuccess: handleClose }
     );
   };
@@ -71,11 +80,14 @@ export function AddCustomerModal({ open, onClose }: { open: boolean; onClose: ()
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="customer-phone">Phone</Label>
-          <Input
+          <PhoneInput
             id="customer-phone"
-            placeholder="+91 00000 00000"
+            placeholder="00000 00000"
             value={phone}
-            onChange={(e) => setPhone(e.target.value)}
+            onChange={(value) => {
+              setPhone(value);
+              setErrors((current) => ({ ...current, phone: undefined }));
+            }}
             error={errors.phone}
           />
         </div>
@@ -88,7 +100,18 @@ export function AddCustomerModal({ open, onClose }: { open: boolean; onClose: ()
             type="email"
             placeholder="name@business.com"
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
+            maxLength={EMAIL_MAX_LENGTH}
+            autoComplete="off"
+            onChange={(e) => {
+              setEmail(e.target.value.replace(/\s/g, ""));
+              setErrors((current) => ({ ...current, email: undefined }));
+            }}
+            onBlur={() => {
+              if (email && !isValidEmail(email)) {
+                setErrors((current) => ({ ...current, email: "Enter a valid email address" }));
+              }
+            }}
+            error={errors.email}
           />
         </div>
         <div className="flex flex-col gap-1.5">
@@ -98,11 +121,15 @@ export function AddCustomerModal({ open, onClose }: { open: boolean; onClose: ()
           <textarea
             id="customer-notes"
             value={notes}
-            onChange={(e) => setNotes(e.target.value)}
+            onChange={(e) => setNotes(sanitizeFreeText(e.target.value, CUSTOMER_NOTES_MAX_LENGTH))}
+            maxLength={CUSTOMER_NOTES_MAX_LENGTH}
             rows={4}
             placeholder="e.g. usually orders on credit, settles monthly"
             className="w-full resize-none rounded-[var(--radius-sm)] border border-border bg-input p-3 text-body text-ink outline-none focus-visible:border-brand focus-visible:ring-2 focus-visible:ring-brand/20"
           />
+          <p className="text-right text-xs text-ink-faint">
+            {notes.length}/{CUSTOMER_NOTES_MAX_LENGTH}
+          </p>
         </div>
       </div>
     </Drawer>

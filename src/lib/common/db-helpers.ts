@@ -57,3 +57,16 @@ export const orderByColumn = (column: string, direction: TSortDirection): never 
 /** Escapes LIKE wildcards so user input is matched literally. */
 export const escapeLike = (value: string): string =>
   value.replace(/[\\%_]/g, match => `\\${match}`);
+
+const collectErrorText = (error: unknown, depth = 0): string => {
+  if (!error || typeof error !== 'object' || depth > 4) {
+    return '';
+  }
+  const { message, cause, code, constraint } = error as Record<string, unknown>;
+  const own = [message, code, constraint].filter(part => typeof part === 'string').join(' ');
+  return `${own} ${collectErrorText(cause, depth + 1)}`;
+};
+
+/** True when Postgres refused a DELETE because a row still references the target (23503). */
+export const isForeignKeyViolation = (error: unknown): boolean =>
+  /23503|foreign key/i.test(collectErrorText(error));

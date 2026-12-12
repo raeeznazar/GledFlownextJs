@@ -4,38 +4,12 @@ import { useState } from 'react';
 import { Drawer } from '@/components/ui/Drawer';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
+import { PhoneInput } from '@/components/ui/phone-input';
 import { Select } from '@/components/ui/Select';
 import { Label } from '@/components/ui/Label';
 import { useCreateStaffMember, useRoles } from '@/hooks/use-staff';
-
-const MIN_PASSWORD_LENGTH = 8;
-const hasLetterAndDigit = (value: string): boolean => /[A-Za-z]/.test(value) && /\d/.test(value);
-
-interface IFormErrors {
-  name?: string;
-  email?: string;
-  roleId?: string;
-  temporaryPassword?: string;
-}
-
-export function validateStaffForm(values: {
-  name: string;
-  email: string;
-  roleId: string;
-  temporaryPassword: string;
-}): IFormErrors {
-  const errors: IFormErrors = {};
-  if (values.name.trim().length < 2) errors.name = 'Name must be at least 2 characters';
-  if (!/^\S+@\S+\.\S+$/.test(values.email)) errors.email = 'Enter a valid email';
-  if (!values.roleId) errors.roleId = 'Choose a role';
-  if (
-    values.temporaryPassword.length < MIN_PASSWORD_LENGTH ||
-    !hasLetterAndDigit(values.temporaryPassword)
-  ) {
-    errors.temporaryPassword = `At least ${MIN_PASSWORD_LENGTH} characters with a letter and a digit`;
-  }
-  return errors;
-}
+import { STAFF_MAX_NAME_LENGTH, emailError } from '@/lib/staff-validation';
+import { passwordError, validateStaffForm, type IFormErrors } from './staff-form';
 
 export function AddStaffModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const [name, setName] = useState('');
@@ -69,11 +43,14 @@ export function AddStaffModal({ open, onClose }: { open: boolean; onClose: () =>
     const nextErrors = validateStaffForm({
       name,
       email,
+      phone,
       roleId: selectedRoleId,
       temporaryPassword,
     });
     setErrors(nextErrors);
-    if (Object.keys(nextErrors).length) return;
+    if (Object.keys(nextErrors).length) {
+      return;
+    }
 
     createStaff.mutate(
       {
@@ -110,7 +87,11 @@ export function AddStaffModal({ open, onClose }: { open: boolean; onClose: () =>
             id="staff-name"
             placeholder="e.g. Rahul Varma"
             value={name}
-            onChange={e => setName(e.target.value)}
+            maxLength={STAFF_MAX_NAME_LENGTH}
+            onChange={e => {
+              setName(e.target.value);
+              setErrors(current => ({ ...current, name: undefined }));
+            }}
             error={errors.name}
           />
         </div>
@@ -121,7 +102,10 @@ export function AddStaffModal({ open, onClose }: { open: boolean; onClose: () =>
             type="email"
             placeholder="rahul@gledflow.app"
             value={email}
-            onChange={e => setEmail(e.target.value)}
+            onChange={e => {
+              setEmail(e.target.value);
+              setErrors(current => ({ ...current, email: emailError(e.target.value) ?? undefined }));
+            }}
             error={errors.email}
           />
         </div>
@@ -129,11 +113,15 @@ export function AddStaffModal({ open, onClose }: { open: boolean; onClose: () =>
           <Label htmlFor="staff-phone">
             Phone <span className="text-ink-faint">(optional)</span>
           </Label>
-          <Input
+          <PhoneInput
             id="staff-phone"
-            placeholder="+91 98765-43210"
+            placeholder="00000 00000"
             value={phone}
-            onChange={e => setPhone(e.target.value)}
+            onChange={value => {
+              setPhone(value);
+              setErrors(current => ({ ...current, phone: undefined }));
+            }}
+            error={errors.phone}
           />
         </div>
         <div className="flex flex-col gap-2">
@@ -141,7 +129,10 @@ export function AddStaffModal({ open, onClose }: { open: boolean; onClose: () =>
           <Select
             id="staff-role"
             value={selectedRoleId}
-            onChange={e => setRoleId(e.target.value)}
+            onChange={e => {
+              setRoleId(e.target.value);
+              setErrors(current => ({ ...current, roleId: undefined }));
+            }}
             options={roleOptions}
           />
           <p className="text-caption text-ink-muted">
@@ -156,7 +147,13 @@ export function AddStaffModal({ open, onClose }: { open: boolean; onClose: () =>
             type="password"
             autoComplete="new-password"
             value={temporaryPassword}
-            onChange={e => setTemporaryPassword(e.target.value)}
+            onChange={e => {
+              setTemporaryPassword(e.target.value);
+              setErrors(current => ({
+                ...current,
+                temporaryPassword: passwordError(e.target.value) ?? undefined,
+              }));
+            }}
             error={errors.temporaryPassword}
           />
           <p className="text-caption text-ink-muted">

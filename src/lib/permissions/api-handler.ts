@@ -1,3 +1,4 @@
+import { unstable_rethrow } from "next/navigation";
 import type { NextRequest, NextResponse } from "next/server";
 
 import {
@@ -33,6 +34,8 @@ export async function withApiHandler(
 
     return await handler(requestId);
   } catch (error) {
+    // Next's own signals (e.g. "bail out of prerendering" at build time) are not failures.
+    unstable_rethrow(error);
     logger.error(`${label} failed`, error);
     return apiFail(INTERNAL_SERVER_ERROR_MESSAGE, 500, INTERNAL_SERVER_ERROR_CODE, requestId);
   }

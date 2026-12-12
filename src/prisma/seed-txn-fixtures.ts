@@ -4,7 +4,6 @@
  *   DATABASE_URL=... npx tsx src/prisma/seed-txn-fixtures.ts
  */
 import { hashPassword } from '@/lib/auth/password';
-import { CategoryKind } from '@/lib/categories/constants';
 
 import { assertSafeFixtureDb } from './assert-safe-db';
 import { db } from './db';
@@ -48,20 +47,20 @@ async function main(): Promise<void> {
       );
     }
     const printing = await ensure(
-      () => orm.Category.where({ name: 'Printing', kind: CategoryKind.Income }).first(),
-      () => orm.Category.create({ name: 'Printing', kind: CategoryKind.Income }),
+      () => orm.Category.where({ name: 'Printing' }).first(),
+      () => orm.Category.create({ name: 'Printing' }),
     );
     const color = await ensure(
       () => orm.Subcategory.where({ name: 'Color Printing', categoryId: printing.id }).first(),
       () => orm.Subcategory.create({ name: 'Color Printing', categoryId: printing.id }),
     );
     await ensure(
-      () => orm.Category.where({ name: 'Stationery Sales', kind: CategoryKind.Income }).first(),
-      () => orm.Category.create({ name: 'Stationery Sales', kind: CategoryKind.Income }),
+      () => orm.Category.where({ name: 'Stationery Sales' }).first(),
+      () => orm.Category.create({ name: 'Stationery Sales' }),
     );
     const supplies = await ensure(
-      () => orm.Category.where({ name: 'Supplies', kind: CategoryKind.Expense }).first(),
-      () => orm.Category.create({ name: 'Supplies', kind: CategoryKind.Expense }),
+      () => orm.Category.where({ name: 'Supplies' }).first(),
+      () => orm.Category.create({ name: 'Supplies' }),
     );
     await ensure(
       () => orm.Subcategory.where({ name: 'Paper', categoryId: supplies.id }).first(),

@@ -21,10 +21,11 @@ import {
   type TTransactionType,
 } from './constants';
 import { toDecimal, type TDecimal } from './money';
+import type { IAccessGrant } from './scope.service';
 
 export interface ITransactionFilter {
-  /** When set, restricts results to this recorder (record scope = own). */
-  readonly scopeUserId: string | null;
+  /** The slices the caller may read (per type, own or all); at least one. */
+  readonly access: readonly IAccessGrant[];
   readonly search?: string;
   readonly types?: readonly TTransactionType[];
   readonly statuses: readonly TTransactionStatus[];
@@ -58,9 +59,12 @@ export function buildWhere(filter: ITransactionFilter): (row: object) => TCondit
       }
     };
 
-    if (filter.scopeUserId) {
-      conditions.push(t['recordedById'].eq(filter.scopeUserId));
-    }
+    const slices = filter.access.map(grant =>
+      grant.ownerId
+        ? and(t['type'].in([...grant.types]), t['recordedById'].eq(grant.ownerId))
+        : t['type'].in([...grant.types]),
+    );
+    conditions.push(slices.length === 1 ? (slices[0] as TCondition) : or(...slices));
     equalsAny('type', filter.types);
     equalsAny('categoryId', filter.categoryIds);
     equalsAny('subcategoryId', filter.subcategoryIds);
@@ -207,6 +211,30 @@ export async function sumActiveRefunds(
     refundedAmount: toDecimal(row?.refunded ?? '0'),
     activeCount: row?.active_count ?? 0,
   };
+}
+
+/**
+ * Removes the idempotency rows whose stored create response is one of the given transactions
+ * (an income/expense create stores `{ id }`, a refund create stores `{ refund: { id } }`), so a
+ * deleted transaction cannot be replayed from its old key. Ids travel as one text parameter.
+ */
+export async function deleteIdempotencyKeysFor(
+  host: TRawHost,
+  transactionIds: readonly string[],
+): Promise<void> {
+  if (transactionIds.length === 0) {
+    return;
+  }
+  const idList = transactionIds.join(',');
+  await host.query(
+    host.raw.sql`
+      DELETE FROM idempotency_keys
+      WHERE response_body->>'id' = ANY(string_to_array(${idList}, ','))
+        OR response_body->'refund'->>'id' = ANY(string_to_array(${idList}, ','))
+      RETURNING 1 AS removed`
+      .returnsRow({ removed: 'pg/int4@1' })
+      .build(),
+  );
 }
 
 /** Date of the earliest non-cancelled refund of an income, or null when there is none. */

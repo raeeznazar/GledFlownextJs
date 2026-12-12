@@ -21,7 +21,7 @@ function parseDay(value: string): Date | undefined {
   return y && m && d ? new Date(y, m - 1, d) : undefined;
 }
 
-function toDay(date: Date): string {
+export function toDay(date: Date): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
 }

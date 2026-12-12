@@ -1,6 +1,5 @@
 import { db } from '@/prisma/db';
 
-import { CategoryKind } from '../categories/constants';
 import { categoryInactive, categoryNotFound, subcategoryNotFound } from '../categories/errors';
 import type { TCategoryRow, TSubcategoryRow } from '../categories/repository';
 import type { IAuditContext, IFieldChange } from '../common/audit.service';
@@ -12,10 +11,11 @@ import { paginate, type IPageMeta } from '../common/pagination';
 import { invalidatingSummaries } from '../dashboard/summary-cache';
 import { formatMoney } from '../transactions/money';
 
+import { isForeignKeyViolation } from '../common/db-helpers';
 import { ITEM_AUDIT_ENTITY, ItemAuditAction, ItemErrorCode } from './constants';
 import {
-  categoryKindMismatch,
   itemInactive,
+  itemInUse,
   itemNameTaken,
   itemNotFound,
   mapItemUniqueViolation,
@@ -27,6 +27,7 @@ import {
   findCategoryForUpdate,
   findItemDetail,
   findItemNameConflict,
+  countItemTransactions,
   findSubcategoryForUpdate,
   listItemsPage,
   lockItem,
@@ -62,17 +63,14 @@ async function recordItemAudit(
   });
 }
 
-/** Locks the category and checks: exists (404), active (409), income (422). */
-async function requireIncomeCategory(host: TOrmHost, categoryId: string): Promise<TCategoryRow> {
+/** Locks the category and checks: exists (404), active (409). */
+async function requireActiveCategory(host: TOrmHost, categoryId: string): Promise<TCategoryRow> {
   const category = await findCategoryForUpdate(host, categoryId);
   if (!category) {
     throw categoryNotFound();
   }
   if (category.status !== EntityStatus.Active) {
     throw categoryInactive();
-  }
-  if (category.kind !== CategoryKind.Income) {
-    throw categoryKindMismatch();
   }
   return category;
 }
@@ -158,7 +156,7 @@ export function createItem(audit: IAuditContext, input: TItemCreate): Promise<II
       if (await findItemNameConflict(tx, input.name)) {
         throw itemNameTaken();
       }
-      const category = await requireIncomeCategory(tx, input.categoryId);
+      const category = await requireActiveCategory(tx, input.categoryId);
       const subcategoryId = input.subcategoryId ?? null;
       if (subcategoryId) {
         await requireSubcategoryOf(tx, subcategoryId, category.id);
@@ -212,7 +210,7 @@ function updateItemCommitted(
       // Revalidated only when it actually changes: an unchanged category that was deactivated
       // later must not block edits of other fields.
       if (categoryChanges) {
-        await requireIncomeCategory(tx, categoryId);
+        await requireActiveCategory(tx, categoryId);
       }
 
       let subcategoryId = current.subcategoryId;
@@ -298,7 +296,7 @@ export function reactivateItem(audit: IAuditContext, itemId: string): Promise<II
       if (current.status === EntityStatus.Active) {
         throw new ApiError(409, ItemErrorCode.ItemAlreadyActive, 'The item is already active.');
       }
-      await requireIncomeCategory(tx, current.categoryId);
+      await requireActiveCategory(tx, current.categoryId);
       if (current.subcategoryId) {
         await requireSubcategoryOf(tx, current.subcategoryId, current.categoryId);
       }
@@ -318,6 +316,37 @@ export function reactivateItem(audit: IAuditContext, itemId: string): Promise<II
       return loadDto(tx, itemId);
     }),
   );
+}
+
+// ---- ITM-07 ---------------------------------------------------------------------------------
+
+/** Permanent delete: only an item no transaction references; otherwise 409 (deactivate instead). */
+export async function deleteItem(
+  audit: IAuditContext,
+  itemId: string,
+): Promise<{ id: string; name: string }> {
+  try {
+    return await db.transaction(async tx => {
+      const current = await lockItem(tx, itemId);
+      if (!current) {
+        throw itemNotFound();
+      }
+      if ((await countItemTransactions(tx, itemId)) > 0) {
+        throw itemInUse();
+      }
+      await tx.orm.public.Item.where({ id: itemId }).delete();
+      await recordItemAudit(tx, audit, {
+        action: ItemAuditAction.Deleted,
+        itemId,
+        label: current.name,
+        changes: { name: { old: current.name, new: null } },
+      });
+      return { id: current.id, name: current.name };
+    });
+  } catch (error: unknown) {
+    // A transaction recorded after the check (FK RESTRICT) is the same conflict.
+    throw isForeignKeyViolation(error) ? itemInUse() : error;
+  }
 }
 
 export const updateItem = invalidatingSummaries(updateItemCommitted);

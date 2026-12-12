@@ -12,9 +12,9 @@ interface IRouteParams {
   readonly params: Promise<{ transactionId: string }>;
 }
 
-// TXN-06 — Create a refund against an income (idempotent, row-locked).
+// TXN-06 — Create a refund against an income (idempotent, row-locked). Needs its own permission.
 export function POST(req: NextRequest, { params }: IRouteParams): Promise<NextResponse> {
-  return handleRoute(req, [TransactionPermission.Create], async ({ actor, audit, requestId }) => {
+  return handleRoute(req, [TransactionPermission.Refund], async ({ actor, audit, requestId }) => {
     const key = parseIdempotencyKey(req.headers.get('idempotency-key'));
     const originalId = parseTransactionId((await params).transactionId);
     const input = parseBody(refundCreateSchema, await readJsonBody(req));

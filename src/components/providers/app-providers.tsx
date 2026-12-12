@@ -4,6 +4,7 @@ import { useState, type ReactNode } from "react";
 import { ThemeProvider } from "next-themes";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ToastProvider } from "@/components/ui/toast";
+import { isPermissionDenied } from "@/services/api/api-error";
 
 export function AppProviders({ children }: { children: ReactNode }) {
   const [queryClient] = useState(
@@ -12,7 +13,8 @@ export function AppProviders({ children }: { children: ReactNode }) {
         defaultOptions: {
           queries: {
             staleTime: 30_000,
-            retry: 1,
+            // A permission refusal will not change on retry.
+            retry: (failureCount, error) => !isPermissionDenied(error) && failureCount < 1,
             refetchOnWindowFocus: false,
           },
         },

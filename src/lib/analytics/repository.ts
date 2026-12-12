@@ -203,7 +203,8 @@ export async function aggregateTrend(
       WHERE t.status NOT IN ('cancelled', 'draft')
         AND t.occurred_at >= ${from}::timestamptz AND t.occurred_at < ${to}::timestamptz
         AND (${itemId}::text = ''
-             OR (CASE WHEN t.type = 'refund' THEN o.item_id ELSE t.item_id END)::text = ${itemId}::text)
+             OR (CASE WHEN t.type = 'refund' THEN o.item_id ELSE t.item_id END)
+                = NULLIF(${itemId}::text, '')::uuid)
       GROUP BY 1
       ORDER BY 1`
       .returnsRow({ bucket: TEXT, income: TEXT, refund: TEXT, expense: TEXT })
@@ -265,7 +266,8 @@ export async function aggregateBreakdown(
             WHEN 'hourOfDay' THEN (extract(hour FROM f.occurred_at AT TIME ZONE ${timeZone}::text))::int::text
           END AS key
         FROM f
-        WHERE (${dimension}::text <> 'subcategory' OR f.category_id::text = ${categoryId}::text)
+        WHERE (${dimension}::text <> 'subcategory'
+               OR f.category_id = NULLIF(${categoryId}::text, '')::uuid)
       )
       SELECT k.key,
         CASE ${dimension}::text
@@ -299,6 +301,75 @@ export async function aggregateBreakdown(
     value: row['cur_value'] as string,
     count: row['cur_count'] as number,
     previous: row['prev_value'] as string,
+  }));
+}
+
+export interface IExpenseSubcategoryRow {
+  readonly categoryName: string | null;
+  readonly subcategoryName: string | null;
+  readonly value: string;
+  readonly previous: string;
+  /** Current-window total of the whole category (all its subcategories, before the LIMIT). */
+  readonly categoryValue: string;
+}
+
+/**
+ * Reports: expenses grouped by (category, subcategory) in ONE query, with the previous window
+ * alongside and each row's category total. Categories come biggest first, then their
+ * subcategories; `limit` caps the rows. Expenses without a category are not listed.
+ */
+export async function aggregateExpenseSubcategories(
+  host: TRawHost,
+  windows: IWindowPair,
+  limit: number,
+): Promise<IExpenseSubcategoryRow[]> {
+  const { cf, ct, pf, pt } = windowParams(windows);
+  const rows = (await host.query(
+    host.raw.sql`
+      WITH f AS (
+        SELECT t.total, t.category_id, t.subcategory_id,
+          (t.occurred_at >= ${cf}::timestamptz AND t.occurred_at < ${ct}::timestamptz) AS cur,
+          (t.occurred_at >= ${pf}::timestamptz AND t.occurred_at < ${pt}::timestamptz) AS prev
+        FROM transactions t
+        WHERE t.type = 'expense' AND t.status NOT IN ('cancelled', 'draft')
+          AND t.category_id IS NOT NULL
+          AND ((t.occurred_at >= ${cf}::timestamptz AND t.occurred_at < ${ct}::timestamptz)
+            OR (t.occurred_at >= ${pf}::timestamptz AND t.occurred_at < ${pt}::timestamptz))
+      ), g AS (
+        SELECT f.category_id, f.subcategory_id,
+          COALESCE(SUM(f.total) FILTER (WHERE f.cur), 0) AS cur_value,
+          COALESCE(SUM(f.total) FILTER (WHERE f.prev), 0) AS prev_value
+        FROM f
+        GROUP BY f.category_id, f.subcategory_id
+        HAVING COUNT(*) FILTER (WHERE f.cur) > 0
+      ), r AS (
+        SELECT g.*, SUM(g.cur_value) OVER (PARTITION BY g.category_id) AS category_value
+        FROM g
+      )
+      SELECT c.name AS category_name, s.name AS subcategory_name,
+        r.cur_value::text AS cur_value, r.prev_value::text AS prev_value,
+        r.category_value::text AS category_value
+      FROM r
+      LEFT JOIN categories c ON c.id = r.category_id
+      LEFT JOIN subcategories s ON s.id = r.subcategory_id
+      ORDER BY r.category_value DESC, c.name ASC, r.category_id ASC,
+        r.cur_value DESC, s.name ASC NULLS LAST, r.subcategory_id ASC NULLS LAST
+      LIMIT ${limit}::int`
+      .returnsRow({
+        category_name: NULLABLE_TEXT,
+        subcategory_name: NULLABLE_TEXT,
+        cur_value: TEXT,
+        prev_value: TEXT,
+        category_value: TEXT,
+      })
+      .build(),
+  )) as TRow[];
+  return rows.map(row => ({
+    categoryName: row['category_name'] as string | null,
+    subcategoryName: row['subcategory_name'] as string | null,
+    value: row['cur_value'] as string,
+    previous: row['prev_value'] as string,
+    categoryValue: row['category_value'] as string,
   }));
 }
 
@@ -369,9 +440,9 @@ export async function aggregateItems(
       FROM f
       LEFT JOIN items i ON i.id = f.item_id
       LEFT JOIN categories c ON c.id = i.category_id
-      WHERE (${itemId}::text = '' OR f.item_id::text = ${itemId}::text)
+      WHERE (${itemId}::text = '' OR f.item_id = NULLIF(${itemId}::text, '')::uuid)
         AND (${itemType}::text = '' OR i.item_type = ${itemType}::text)
-        AND (${categoryId}::text = '' OR i.category_id::text = ${categoryId}::text)
+        AND (${categoryId}::text = '' OR i.category_id = NULLIF(${categoryId}::text, '')::uuid)
       GROUP BY f.item_id, i.name, i.item_type, c.name
       HAVING COUNT(*) FILTER (WHERE f.cur) > 0`
       .returnsRow({
@@ -441,7 +512,7 @@ export async function aggregateItemSlices(
       LEFT JOIN transactions o ON o.id = t.original_transaction_id
       WHERE t.type IN ('income', 'refund') AND t.status NOT IN ('cancelled', 'draft')
         AND t.occurred_at >= ${from}::timestamptz AND t.occurred_at < ${to}::timestamptz
-        AND (CASE WHEN t.type = 'refund' THEN o.item_id ELSE t.item_id END)::text = ${itemId}::text
+        AND (CASE WHEN t.type = 'refund' THEN o.item_id ELSE t.item_id END) = ${itemId}::uuid
       GROUP BY 1
       ORDER BY 1`
       .returnsRow({ key: TEXT, net: TEXT, cnt: INT })
@@ -479,7 +550,7 @@ export async function findTopCustomers(
       LEFT JOIN transactions o ON o.id = t.original_transaction_id
       WHERE t.type IN ('income', 'refund') AND t.status NOT IN ('cancelled', 'draft')
         AND t.occurred_at >= ${from}::timestamptz AND t.occurred_at < ${to}::timestamptz
-        AND (CASE WHEN t.type = 'refund' THEN o.item_id ELSE t.item_id END)::text = ${itemId}::text
+        AND (CASE WHEN t.type = 'refund' THEN o.item_id ELSE t.item_id END) = ${itemId}::uuid
       GROUP BY cu.id, cu.name
       ORDER BY SUM(CASE WHEN t.type = 'income' THEN t.total ELSE -t.total END) DESC, cu.name ASC, cu.id ASC
       LIMIT ${limit}::int`

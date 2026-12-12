@@ -76,6 +76,9 @@ return `success(...)`. Business rules live in the service, DB access in the repo
 - **Response envelope:** `{ success, data, meta: { requestId, ... } }` via `success()` / `failure()`.
 - **Permissions** are checked server-side in `handleRoute`; own-vs-all record scope is derived
   from the caller's permissions, never from a client parameter.
+  Expenses are governed by `expense:*` (view_own/view_all/create/edit/cancel/delete); incomes and
+  refunds by `transaction:*`. The shared `/api/transactions` endpoints check the row's type
+  (`scope.service.ts`: `assertCan`, `resolveAccess`).
 - **Audit** sensitive writes through `audit.service.ts`.
 - **Prisma changes:** edit `contract.prisma`, run `npm run contract:emit`, and ship a migration.
 - Use the `@/` alias for `src/`. Use the shared `logger`, not `console.*`.

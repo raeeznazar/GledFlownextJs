@@ -1,7 +1,11 @@
-import { recordAudit, type IAuditContext, type IFieldChange } from '../common/audit.service';
-import type { TOrmHost } from '../common/db-helpers';
+import {
+  recordAudit,
+  type IAuditContext,
+  type IFieldChange,
+} from "../common/audit.service";
+import type { TOrmHost } from "../common/db-helpers";
 
-import { AUDIT_ENTITY_TYPE } from './constants';
+import { AUDIT_ENTITY_TYPE } from "./constants";
 
 export interface ICustomerAuditEntry {
   readonly action: string;
@@ -20,13 +24,13 @@ export async function recordCustomerAudit(
 }
 
 /** Contact fields and free text are personal data: audit rows record only that they changed. */
-export const REDACTED_FIELDS = ['phone', 'email', 'notes'] as const;
+export const REDACTED_FIELDS = ["phone", "email", "notes"] as const;
 export type TRedactedField = (typeof REDACTED_FIELDS)[number];
 
-export const REDACTED_OLD = '[redacted]';
-export const MARK_SET = '[set]';
-export const MARK_CHANGED = '[changed]';
-export const MARK_CLEARED = '[cleared]';
+export const REDACTED_OLD = "[redacted]";
+export const MARK_SET = "[set]";
+export const MARK_CHANGED = "[changed]";
+export const MARK_CLEARED = "[cleared]";
 
 const isRedacted = (field: string): field is TRedactedField =>
   (REDACTED_FIELDS as readonly string[]).includes(field);
@@ -45,6 +49,7 @@ export function auditChange(
   }
   return {
     old: before === null ? null : REDACTED_OLD,
-    new: after === null ? MARK_CLEARED : before === null ? MARK_SET : MARK_CHANGED,
+    new:
+      after === null ? MARK_CLEARED : before === null ? MARK_SET : MARK_CHANGED,
   };
 }

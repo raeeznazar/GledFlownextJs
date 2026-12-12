@@ -16,6 +16,7 @@ export const MAX_TIMEZONE_LENGTH = 100;
 export const BusinessErrorCode = {
   SettingsMissing: 'BUSINESS_SETTINGS_MISSING',
   AlreadySetup: 'BUSINESS_ALREADY_SETUP',
+  TimezoneLocked: 'BUSINESS_TIMEZONE_LOCKED',
 } as const;
 
 export const BusinessAuditAction = {

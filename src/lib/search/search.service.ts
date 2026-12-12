@@ -1,4 +1,4 @@
-import { resolveScope, scopeUserId } from '../transactions/scope.service';
+import { resolveAccess } from '../transactions/scope.service';
 import { toZonedIso } from '../transactions/date-range';
 import { formatMoney } from '../transactions/money';
 
@@ -26,7 +26,8 @@ const EMPTY: Promise<undefined> = Promise.resolve(undefined);
 
 /**
  * Searches only the groups the caller may read; a group without permission is neither
- * queried nor present in the result. Transactions honour own-vs-all scope server-side.
+ * queried nor present in the result. Transactions honour the per-type access grants
+ * (`transaction:*` for income/refund, `expense:*` for expense) and own-vs-all scope server-side.
  */
 export async function globalSearch(
   actor: ISearchActor,
@@ -35,12 +36,10 @@ export async function globalSearch(
 ): Promise<ISearchResults> {
   const terms = buildSearchTerms(query);
   const { permissions } = actor;
-  const transactionScope = resolveScope(permissions);
+  const grants = resolveAccess(permissions, actor.userId);
 
   const [transactions, customers, items, users] = await Promise.all([
-    transactionScope
-      ? searchTransactions(terms, limit, scopeUserId(transactionScope, actor.userId))
-      : EMPTY,
+    grants.length > 0 ? searchTransactions(terms, limit, grants) : EMPTY,
     permissions.includes(CustomerPermission.View) ? searchCustomers(terms, limit) : EMPTY,
     permissions.includes(ItemPermission.View) ? searchItems(terms, limit) : EMPTY,
     permissions.includes(USER_MANAGE_PERMISSION) ? searchUsers(terms, limit) : EMPTY,

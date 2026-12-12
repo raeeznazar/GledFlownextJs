@@ -2,6 +2,7 @@
  * Response envelope for the domain APIs: `{ success, data, meta: { requestId, ... } }`.
  * The older auth/users/roles routes use `@/lib/api-response` (`message` envelope) instead.
  */
+import { unstable_rethrow } from 'next/navigation';
 import { NextResponse, type NextRequest } from 'next/server';
 import { randomUUID } from 'node:crypto';
 
@@ -132,6 +133,8 @@ export async function handleRoute(
     };
     return await handler({ req, requestId, actor, audit });
   } catch (error: unknown) {
+    // Next's own signals (e.g. "bail out of prerendering" at build time) are not failures.
+    unstable_rethrow(error);
     return failure(error, requestId);
   }
 }

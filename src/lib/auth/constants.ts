@@ -10,10 +10,16 @@ export const REFRESH_TOKEN_TTL_DAYS = envNumber("REFRESH_TOKEN_TTL_DAYS", 1);
 export const REFRESH_TOKEN_TTL_DAYS_REMEMBER_ME = envNumber("REFRESH_TOKEN_TTL_DAYS_REMEMBER_ME", 30);
 
 export const REFRESH_TOKEN_COOKIE_NAME = "refresh_token";
-// Path "/" so the proxy can see the cookie on page requests (it only checks presence).
-export const REFRESH_TOKEN_COOKIE_PATH = "/";
-// Cookies issued before the path change; still sent to /api/auth/* until they are cleared.
-export const LEGACY_REFRESH_TOKEN_COOKIE_PATH = "/api/auth";
+// Scoped to the auth endpoints so the secret is never sent with page or other API requests.
+export const REFRESH_TOKEN_COOKIE_PATH = "/api/auth";
+// Cookies issued while the refresh token briefly lived at "/"; expired on every set/clear.
+export const LEGACY_REFRESH_TOKEN_COOKIE_PATH = "/";
+
+// Non-sensitive marker (value "1") that tells the proxy a session probably exists. It is a
+// page pre-filter only; the refresh token itself never leaves REFRESH_TOKEN_COOKIE_PATH.
+export const SESSION_PRESENT_COOKIE_NAME = "session_present";
+export const SESSION_PRESENT_COOKIE_VALUE = "1";
+export const SESSION_PRESENT_COOKIE_PATH = "/";
 
 export const LOGIN_SUCCESS_MESSAGE = "Logged in successfully";
 export const LOGOUT_SUCCESS_MESSAGE = "Logged out successfully";
@@ -60,6 +66,7 @@ export const USER_FETCHED_MESSAGE = "User fetched successfully";
 export const USER_CREATED_MESSAGE = "User created successfully";
 export const USER_UPDATED_MESSAGE = "User updated successfully";
 export const USER_DEACTIVATED_MESSAGE = "User deactivated successfully";
+export const USER_DELETED_MESSAGE = "User deleted successfully";
 export const USER_REACTIVATED_MESSAGE = "User reactivated successfully";
 export const USER_PASSWORD_RESET_MESSAGE = "Temporary password set successfully";
 export const USER_PERMISSIONS_FETCHED_MESSAGE = "Permissions fetched successfully";
@@ -76,6 +83,13 @@ export const USER_LAST_ADMIN_MESSAGE = "This action would leave the business wit
 
 export const USER_CANNOT_DEACTIVATE_SELF_CODE = "USER_CANNOT_DEACTIVATE_SELF";
 export const USER_CANNOT_DEACTIVATE_SELF_MESSAGE = "You cannot deactivate your own account.";
+
+export const USER_CANNOT_DELETE_SELF_CODE = "USER_CANNOT_DELETE_SELF";
+export const USER_CANNOT_DELETE_SELF_MESSAGE = "You cannot delete your own account.";
+
+export const USER_IN_USE_CODE = "USER_IN_USE";
+export const USER_IN_USE_MESSAGE =
+  "This user has recorded activity and cannot be deleted. Deactivate the account instead.";
 
 export const USER_CANNOT_CHANGE_OWN_ROLE_CODE = "USER_CANNOT_CHANGE_OWN_ROLE";
 export const USER_CANNOT_CHANGE_OWN_ROLE_MESSAGE = "You cannot change your own role.";

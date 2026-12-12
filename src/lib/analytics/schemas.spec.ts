@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   breakdownQuerySchema,
@@ -64,5 +64,33 @@ describe('analytics query schemas', () => {
   it('insights: kind and limit', () => {
     expect(parseAnalyticsQuery(insightsQuerySchema, q('kind=opportunity&limit=3'))).toMatchObject({ kind: 'opportunity', limit: 3 });
     expect(() => parseAnalyticsQuery(insightsQuerySchema, q('kind=tip'))).toThrow();
+  });
+});
+
+describe('maximum custom range', () => {
+  const ok = 'dateFrom=2023-01-01&dateTo=2025-12-31'; // 1096 days
+  const tooLong = 'dateFrom=2023-01-01&dateTo=2026-01-01'; // 1097 days
+  const withType = (query: string): string => `${query}&type=income&dimension=category`;
+
+  it('rejects a range above ANALYTICS_MAX_RANGE_DAYS on summary, breakdown, items and insights', () => {
+    expect(() => parseAnalyticsQuery(summaryQuerySchema, q(ok))).not.toThrow();
+    for (const [schema, query] of [
+      [summaryQuerySchema, tooLong],
+      [breakdownQuerySchema, withType(tooLong)],
+      [itemsQuerySchema, tooLong],
+      [insightsQuerySchema, tooLong],
+    ] as const) {
+      expect(() => parseAnalyticsQuery(schema, q(query))).toThrow();
+    }
+  });
+
+  it('reads the ceiling from the environment', () => {
+    vi.stubEnv('ANALYTICS_MAX_RANGE_DAYS', '30');
+    try {
+      expect(() => parseAnalyticsQuery(summaryQuerySchema, q('dateFrom=2026-01-01&dateTo=2026-01-30'))).not.toThrow();
+      expect(() => parseAnalyticsQuery(summaryQuerySchema, q('dateFrom=2026-01-01&dateTo=2026-01-31'))).toThrow();
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });

@@ -10,7 +10,7 @@ export function ComingSoon({
   description: string;
 }) {
   return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-4 rounded-[var(--radius-md)] border border-dashed border-border bg-card py-24 text-center">
+    <div className="flex flex-1 flex-col items-center justify-center gap-4 rounded-[var(--radius-lg)] border border-dashed border-border bg-card py-24 text-center">
       <div className="flex size-14 items-center justify-center rounded-full bg-brand-subtle text-brand">
         <Icon className="size-6" />
       </div>

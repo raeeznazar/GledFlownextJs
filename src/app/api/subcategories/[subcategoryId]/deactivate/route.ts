@@ -11,7 +11,7 @@ interface IRouteParams {
 
 // SUB-03 — Deactivate a subcategory (no request body is defined by the spec).
 export function POST(req: NextRequest, { params }: IRouteParams): Promise<NextResponse> {
-  return handleRoute(req, [CategoryPermission.Manage], async ({ audit, requestId }) => {
+  return handleRoute(req, [CategoryPermission.Deactivate], async ({ audit, requestId }) => {
     const id = parseId((await params).subcategoryId, 'subcategoryId');
     return success(await deactivateSubcategory(audit, id), requestId);
   });

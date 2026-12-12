@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({
   update: vi.fn(),
+  remove: vi.fn(),
+  countItemTransactions: vi.fn(),
   lockItem: vi.fn(),
   findItemDetail: vi.fn(),
   findItemNameConflict: vi.fn(),
@@ -13,12 +15,13 @@ const h = vi.hoisted(() => ({
 
 vi.mock('@/prisma/db', () => {
   const tx = {
-    orm: { public: { Item: { where: () => ({ update: h.update }) } } },
+    orm: { public: { Item: { where: () => ({ update: h.update, delete: h.remove }) } } },
   };
   return { db: { ...tx, transaction: (work: (t: unknown) => unknown) => work(tx) } };
 });
 vi.mock('./repository', () => ({
   lockItem: h.lockItem,
+  countItemTransactions: h.countItemTransactions,
   findItemDetail: h.findItemDetail,
   findItemNameConflict: h.findItemNameConflict,
   findCategoryForUpdate: h.findCategoryForUpdate,
@@ -30,7 +33,8 @@ vi.mock('../common/audit.service', async importOriginal => ({
   recordAudit: h.recordAudit,
 }));
 
-import { listItems, updateItem } from './item.service';
+import { deleteItem, listItems, updateItem } from './item.service';
+import { computeItemActions } from './mapper';
 
 const audit = { actorId: 'u1', requestId: 'r', ip: null, platform: null, userAgent: null };
 const CAT = '11111111-1111-4111-8111-111111111111';
@@ -62,7 +66,7 @@ beforeEach(() => {
 
 describe('updateItem category revalidation', () => {
   it('does not fail when the unchanged category was deactivated later', async () => {
-    h.findCategoryForUpdate.mockResolvedValue({ id: CAT, status: 'inactive', kind: 'income' });
+    h.findCategoryForUpdate.mockResolvedValue({ id: CAT, status: 'inactive' });
     await expect(updateItem(audit, 'i1', { categoryId: CAT, defaultPrice: '12.00' })).resolves
       .toBeDefined();
     expect(h.findCategoryForUpdate).not.toHaveBeenCalled();
@@ -70,17 +74,13 @@ describe('updateItem category revalidation', () => {
   });
 
   it('validates the new category when it changes (inactive -> 409)', async () => {
-    h.findCategoryForUpdate.mockResolvedValue({ id: CAT2, status: 'inactive', kind: 'income' });
+    h.findCategoryForUpdate.mockResolvedValue({ id: CAT2, status: 'inactive' });
     await expect(updateItem(audit, 'i1', { categoryId: CAT2 })).rejects.toMatchObject({
       status: 409,
     });
   });
 
-  it('rejects a changed category of the wrong kind (422) and a missing one (404)', async () => {
-    h.findCategoryForUpdate.mockResolvedValueOnce({ id: CAT2, status: 'active', kind: 'expense' });
-    await expect(updateItem(audit, 'i1', { categoryId: CAT2 })).rejects.toMatchObject({
-      status: 422,
-    });
+  it('rejects a changed category that does not exist (404)', async () => {
     h.findCategoryForUpdate.mockResolvedValueOnce(null);
     await expect(updateItem(audit, 'i1', { categoryId: CAT2 })).rejects.toMatchObject({
       status: 404,
@@ -89,7 +89,7 @@ describe('updateItem category revalidation', () => {
 
   it('refuses to move category while keeping the old subcategory', async () => {
     h.lockItem.mockResolvedValue(item({ subcategoryId: SUB }));
-    h.findCategoryForUpdate.mockResolvedValue({ id: CAT2, status: 'active', kind: 'income' });
+    h.findCategoryForUpdate.mockResolvedValue({ id: CAT2, status: 'active' });
     await expect(updateItem(audit, 'i1', { categoryId: CAT2 })).rejects.toMatchObject({
       code: 'SUBCATEGORY_CATEGORY_MISMATCH',
     });
@@ -145,5 +145,42 @@ describe('listItems meta', () => {
       },
     });
     expect(meta).not.toHaveProperty('status');
+  });
+});
+
+describe('deleteItem', () => {
+  it('deletes an unused item and audits it', async () => {
+    h.countItemTransactions.mockResolvedValue(0);
+    await expect(deleteItem(audit, 'i1')).resolves.toEqual({ id: 'i1', name: 'Print' });
+    expect(h.remove).toHaveBeenCalledOnce();
+    expect(h.recordAudit.mock.calls[0]?.[2]).toMatchObject({ action: 'item.deleted' });
+  });
+
+  it('refuses an item that transactions use, and keeps it', async () => {
+    h.countItemTransactions.mockResolvedValue(2);
+    await expect(deleteItem(audit, 'i1')).rejects.toMatchObject({ status: 409, code: 'ITEM_IN_USE' });
+    expect(h.remove).not.toHaveBeenCalled();
+  });
+
+  it('maps a foreign-key refusal after the check to the same conflict', async () => {
+    h.countItemTransactions.mockResolvedValue(0);
+    h.remove.mockRejectedValue(new Error('violates foreign key constraint 23503'));
+    await expect(deleteItem(audit, 'i1')).rejects.toMatchObject({ code: 'ITEM_IN_USE' });
+  });
+
+  it('404s for an unknown item', async () => {
+    h.lockItem.mockResolvedValue(null);
+    await expect(deleteItem(audit, 'nope')).rejects.toMatchObject({ status: 404 });
+  });
+});
+
+describe('computeItemActions', () => {
+  const ALL = ['item:view', 'item:edit', 'item:deactivate', 'item:delete'];
+
+  it('follows the caller permissions and the item status', () => {
+    expect(computeItemActions('active', ALL)).toEqual(['edit', 'deactivate', 'delete']);
+    expect(computeItemActions('inactive', ALL)).toEqual(['reactivate', 'delete']);
+    expect(computeItemActions('active', ['item:view', 'item:edit'])).toEqual(['edit']);
+    expect(computeItemActions('active', ['item:view'])).toEqual([]);
   });
 });

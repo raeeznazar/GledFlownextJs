@@ -94,14 +94,34 @@ describe('globalSearch permission mapping', () => {
 });
 
 describe('transaction scope', () => {
+  const grantsOf = (): unknown => h.transactions.mock.calls[0]?.[2];
+
   it('restricts view_own callers to their own recordings', async () => {
     await globalSearch(actor(['transaction:view_own']), 'INC', 5);
-    expect(h.transactions.mock.calls[0]?.[2]).toBe('u-me');
+    expect(grantsOf()).toEqual([{ types: ['income', 'refund'], ownerId: 'u-me' }]);
   });
 
   it('does not restrict view_all callers, and view_all wins over view_own', async () => {
     await globalSearch(actor(['transaction:view_own', 'transaction:view_all']), 'INC', 5);
-    expect(h.transactions.mock.calls[0]?.[2]).toBeNull();
+    expect(grantsOf()).toEqual([{ types: ['income', 'refund'], ownerId: null }]);
+  });
+
+  it('limits expense-only callers to the expense type', async () => {
+    await globalSearch(actor(['expense:view_all']), 'EXP', 5);
+    expect(grantsOf()).toEqual([{ types: ['expense'], ownerId: null }]);
+  });
+
+  it('keeps income and expense scopes independent', async () => {
+    await globalSearch(actor(['transaction:view_all', 'expense:view_own']), 'x', 5);
+    expect(grantsOf()).toEqual([
+      { types: ['income', 'refund'], ownerId: null },
+      { types: ['expense'], ownerId: 'u-me' },
+    ]);
+  });
+
+  it('skips the transaction query when the caller holds no transaction or expense view', async () => {
+    await globalSearch(actor(['expense:create']), 'x', 5);
+    expect(h.transactions).not.toHaveBeenCalled();
   });
 });
 

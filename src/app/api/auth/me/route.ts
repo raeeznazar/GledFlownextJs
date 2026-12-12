@@ -1,26 +1,36 @@
 import { NextRequest } from "next/server";
-import { z } from "zod";
 
 import { fail, ok } from "@/lib/api-response";
 import {
   AUTH_TOKEN_INVALID_CODE,
   AUTH_TOKEN_INVALID_MESSAGE,
+  CHANGE_PASSWORD_MAX_ATTEMPTS,
+  CHANGE_PASSWORD_WINDOW_MS,
   CURRENT_USER_SUCCESS_MESSAGE,
   PROFILE_UPDATE_SUCCESS_MESSAGE,
+  RATE_LIMITED_CODE,
+  RATE_LIMITED_MESSAGE,
+  USER_EMAIL_TAKEN_CODE,
+  USER_EMAIL_TAKEN_MESSAGE,
   VALIDATION_FAILED_CODE,
   VALIDATION_FAILED_MESSAGE,
 } from "@/lib/auth/constants";
+import { escapeForIlikeExactMatch } from "@/lib/auth/identifier";
 import { loadCurrentUser } from "@/lib/auth/current-user";
 import { mapCurrentUserToResponse } from "@/lib/auth/me-response";
+import { verifyPassword } from "@/lib/auth/password";
+import { updateProfileSchema } from "@/lib/auth/profile-schema";
+import { createRateLimiter } from "@/lib/auth/rate-limit";
 import { authenticateRequest } from "@/lib/auth/require-auth";
 import { getClientMetadata } from "@/lib/auth/session-response";
+import { normalizePhoneToE164 } from "@/lib/users/phone";
+import { hasLoginIdentifier, LOGIN_IDENTIFIER_REQUIRED_ERRORS } from "@/lib/users/schemas";
+import { detectUniqueViolation } from "@/lib/users/unique-violation";
 import { db } from "@/prisma/db";
 
-// name's max length mirrors the users.name column (varchar(160)); phone has no
-// project-wide format policy yet (see final report), so only light trimming applies.
-const updateProfileSchema = z.strictObject({
-  name: z.string().trim().min(1, "Name is required").max(160, "Name is too long").optional(),
-  phone: z.string().trim().min(7, "Enter a valid phone number").nullable().optional(),
+const profileRateLimiter = createRateLimiter({
+  maxAttempts: CHANGE_PASSWORD_MAX_ATTEMPTS,
+  windowMs: CHANGE_PASSWORD_WINDOW_MS,
 });
 
 // Returns the authenticated user's profile, role, effective permissions, and business context.
@@ -42,7 +52,8 @@ export async function GET(req: NextRequest) {
   return response;
 }
 
-// Updates the authenticated user's own name and/or phone number.
+// Updates the authenticated user's own name, phone and/or email (a user keeps at least one of
+// email and username). Changing the email requires `currentPassword`.
 export async function PATCH(req: NextRequest) {
   const auth = await authenticateRequest(req);
   if (!auth.ok) {
@@ -60,9 +71,27 @@ export async function PATCH(req: NextRequest) {
     return fail(VALIDATION_FAILED_MESSAGE, 422, errors, VALIDATION_FAILED_CODE);
   }
 
-  const fields = Object.keys(parsed.data) as Array<keyof typeof parsed.data>;
+  const { currentPassword, ...profile } = parsed.data;
+  const fields = Object.keys(profile) as Array<keyof typeof profile>;
   if (fields.length === 0) {
     return fail(VALIDATION_FAILED_MESSAGE, 422, { body: ["AT_LEAST_ONE_FIELD_REQUIRED"] }, VALIDATION_FAILED_CODE);
+  }
+
+  let phone: string | null | undefined;
+  if (profile.phone !== undefined) {
+    phone = profile.phone === null ? null : normalizePhoneToE164(profile.phone);
+    if (phone === null && profile.phone !== null) {
+      return fail(VALIDATION_FAILED_MESSAGE, 422, { phone: ["INVALID_FORMAT"] }, VALIDATION_FAILED_CODE);
+    }
+  }
+  const changes = {
+    ...profile,
+    ...(phone !== undefined ? { phone } : {}),
+  };
+
+  // Changing the login email is a credential change: throttle wrong-password guesses per user.
+  if ("email" in changes && profileRateLimiter.isLimited(auth.userId)) {
+    return fail(RATE_LIMITED_MESSAGE, 429, undefined, RATE_LIMITED_CODE);
   }
 
   const { ipAddress, userAgent } = getClientMetadata(req);
@@ -84,14 +113,38 @@ export async function PATCH(req: NextRequest) {
       return { ok: false as const };
     }
 
-    const updated = await tx.orm.public.User.where({ id: user.id }).update(parsed.data);
+    const nextEmail = "email" in changes ? (changes.email ?? null) : user.email;
+    if (!hasLoginIdentifier(nextEmail, user.username)) {
+      return { ok: false as const, fieldErrors: LOGIN_IDENTIFIER_REQUIRED_ERRORS };
+    }
+
+    const emailChanged = "email" in changes && (changes.email ?? null) !== user.email;
+    if (emailChanged) {
+      if (!currentPassword) {
+        return { ok: false as const, fieldErrors: { currentPassword: ["REQUIRED"] } };
+      }
+      if (!(await verifyPassword(user.passwordHash, currentPassword))) {
+        return { ok: false as const, wrongPassword: true };
+      }
+    }
+    if (changes.email) {
+      const requested = changes.email;
+      const existing = await tx.orm.public.User.where((u) =>
+        u.email.ilike(escapeForIlikeExactMatch(requested))
+      ).first();
+      if (existing && existing.id !== user.id) {
+        return { ok: false as const, emailTaken: true };
+      }
+    }
+
+    const updated = await tx.orm.public.User.where({ id: user.id }).update(changes);
     if (!updated) {
       return { ok: false as const };
     }
 
     await tx.orm.public.AuditLog.create({
       userId: auth.userId,
-      action: "auth.profile_update",
+      action: emailChanged ? "auth.login_identifier_change" : "auth.profile_update",
       entityType: "user",
       entityId: user.id,
       metadata: { fields },
@@ -99,14 +152,34 @@ export async function PATCH(req: NextRequest) {
       userAgent,
     });
 
-    return { ok: true as const, user: updated };
+    return { ok: true as const, user: updated, emailChanged };
+  }).catch((error: unknown) => {
+    // A concurrent change that slipped past the pre-check is the same conflict.
+    if (detectUniqueViolation(error) === "email") return { ok: false as const, emailTaken: true };
+    throw error;
   });
 
   if (!result.ok) {
+    if ("wrongPassword" in result && result.wrongPassword) {
+      profileRateLimiter.recordFailure(auth.userId);
+      return fail(
+        VALIDATION_FAILED_MESSAGE,
+        422,
+        { currentPassword: ["INCORRECT"] },
+        VALIDATION_FAILED_CODE,
+      );
+    }
+    if ("fieldErrors" in result && result.fieldErrors) {
+      return fail(VALIDATION_FAILED_MESSAGE, 422, result.fieldErrors, VALIDATION_FAILED_CODE);
+    }
+    if ("emailTaken" in result && result.emailTaken) {
+      return fail(USER_EMAIL_TAKEN_MESSAGE, 409, undefined, USER_EMAIL_TAKEN_CODE);
+    }
     return fail(AUTH_TOKEN_INVALID_MESSAGE, 401, undefined, AUTH_TOKEN_INVALID_CODE);
   }
 
   const { user } = result;
+  if (result.emailChanged) profileRateLimiter.reset(auth.userId);
   return ok(
     {
       id: user.id,

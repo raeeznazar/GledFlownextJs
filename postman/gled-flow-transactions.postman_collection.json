@@ -227,6 +227,43 @@
           }
         },
         {
+          "name": "Create expense without category",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "const d = pm.response.json().data; pm.test('no category or subcategory', () => { pm.expect(d.category).to.eql(null); pm.expect(d.subcategory).to.eql(null); pm.expect(d.total).to.eql('120.00'); });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              },
+              {
+                "key": "Idempotency-Key",
+                "value": "{{$guid}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"type\": \"expense\",\n  \"amount\": \"120.00\",\n  \"paymentMethodId\": \"01a2605c-8ea2-75d4-8e3e-279e45dbb47b\",\n  \"remarks\": \"postman, no category\"\n}"
+            },
+            "url": "{{baseUrl}}/api/transactions"
+          }
+        },
+        {
           "name": "Reject type refund",
           "event": [
             {
@@ -296,43 +333,6 @@
             "body": {
               "mode": "raw",
               "raw": "{\n  \"type\": \"income\",\n  \"categoryId\": \"01a2605e-550c-75ba-a03b-c1d442882a7c\",\n  \"subcategoryId\": \"01a2605c-8eb0-7347-86f1-829629966bca\",\n  \"itemId\": \"01a2605c-8eb8-718f-af92-d660d8f6cde4\",\n  \"customerId\": \"01a2605c-8ebc-732c-96b5-283800064393\",\n  \"quantity\": \"30\",\n  \"unitPrice\": \"15.00\",\n  \"discountAmount\": \"0.00\",\n  \"paymentMethodId\": \"01a2605c-8ea2-75d4-8e3e-279e45dbb47b\",\n  \"remarks\": \"postman\",\n  \"printBill\": true\n}"
-            },
-            "url": "{{baseUrl}}/api/transactions"
-          }
-        },
-        {
-          "name": "Reject category kind mismatch",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 422', () => pm.response.to.have.status(422));",
-                  "pm.test('error code CATEGORY_KIND_MISMATCH', () => pm.expect(pm.response.json().error.code).to.eql('CATEGORY_KIND_MISMATCH'));"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{adminToken}}"
-              },
-              {
-                "key": "Idempotency-Key",
-                "value": "{{$guid}}"
-              }
-            ],
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"type\": \"income\",\n  \"categoryId\": \"01a2605c-8eb4-722a-b9b5-9ffe54a02c1d\",\n  \"subcategoryId\": null,\n  \"itemId\": null,\n  \"customerId\": \"01a2605c-8ebc-732c-96b5-283800064393\",\n  \"quantity\": \"30\",\n  \"unitPrice\": \"15.00\",\n  \"discountAmount\": \"0.00\",\n  \"paymentMethodId\": \"01a2605c-8ea2-75d4-8e3e-279e45dbb47b\",\n  \"remarks\": \"postman\",\n  \"printBill\": true\n}"
             },
             "url": "{{baseUrl}}/api/transactions"
           }
@@ -3053,6 +3053,68 @@
               }
             ],
             "url": "{{baseUrl}}/api/transactions/export?format=pdf"
+          }
+        }
+      ]
+    },
+    {
+      "name": "TXN-08 Delete transaction (admin only)",
+      "description": "Permanent delete; needs the delete permission (Admin role only). Customers with transactions and incomes with refunds return 409.",
+      "item": [
+        {
+          "name": "Staff cannot delete -> 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{staffToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/transactions/{{transactionId}}"
+          }
+        },
+        {
+          "name": "Admin deletes (use an unused id; 409 if in use)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/transactions/{{transactionId}}"
           }
         }
       ]

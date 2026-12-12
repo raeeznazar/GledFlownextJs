@@ -13,8 +13,11 @@ export const itemNameTaken = (): ApiError =>
 export const itemInactive = (): ApiError =>
   conflict(ItemErrorCode.ItemInactive, 'An inactive item cannot be edited. Reactivate it first.');
 
-export const categoryKindMismatch = (): ApiError =>
-  new ApiError(422, ItemErrorCode.CategoryKindMismatch, 'Items must belong to an income category.');
+export const itemInUse = (): ApiError =>
+  conflict(
+    ItemErrorCode.ItemInUse,
+    'This item is used by transactions and cannot be deleted. Deactivate it instead.',
+  );
 
 export const subcategoryCategoryMismatch = (): ApiError =>
   new ApiError(

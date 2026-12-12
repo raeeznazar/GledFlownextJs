@@ -1,3 +1,5 @@
+import { ZERO, type TDecimal } from '../transactions/money';
+
 import {
   INSIGHT_THRESHOLDS,
   InsightKind,
@@ -5,8 +7,8 @@ import {
   type TInsightKind,
   type TInsightTone,
 } from './constants';
-import type { IItemMetrics } from './item-metrics';
 import { WEEKDAYS } from './buckets';
+import type { IItemMetrics } from './item-metrics';
 
 export interface IInsight {
   readonly id: string;
@@ -19,15 +21,15 @@ export interface IInsight {
 export interface IExpenseCategoryChange {
   readonly categoryId: string;
   readonly name: string;
-  readonly value: number;
-  readonly previous: number;
+  readonly value: TDecimal;
+  readonly previous: TDecimal;
   readonly changePct: number | null;
 }
 
 export interface IWeekdayRevenue {
   /** ISO weekday: 1 = Monday .. 7 = Sunday. */
   readonly dayOfWeek: number;
-  readonly value: number;
+  readonly value: TDecimal;
 }
 
 /** Everything the rules read, produced by the shared ANL-01 / ANL-03 / ANL-04 calculations. */
@@ -105,14 +107,16 @@ export const expenseCategorySpikeRule: TInsightRule = ({
 
 /** 3. Best and worst weekday by revenue. */
 export const weekdayRule: TInsightRule = ({ weekdays }) => {
-  const total = weekdays.reduce((sum, day) => sum + day.value, 0);
-  if (total <= 0) {
+  const total = weekdays.reduce((sum, day) => sum.plus(day.value), ZERO);
+  if (total.lte(0)) {
     return [];
   }
-  const ranked = [...weekdays].sort((a, b) => b.value - a.value || a.dayOfWeek - b.dayOfWeek);
+  const ranked = [...weekdays].sort(
+    (a, b) => b.value.comparedTo(a.value) || a.dayOfWeek - b.dayOfWeek,
+  );
   const best = ranked[0];
   const worst = ranked[ranked.length - 1];
-  if (!best || !worst || best.dayOfWeek === worst.dayOfWeek || best.value === worst.value) {
+  if (!best || !worst || best.dayOfWeek === worst.dayOfWeek || best.value.comparedTo(worst.value) === 0) {
     return [];
   }
   return [

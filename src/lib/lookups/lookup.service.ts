@@ -26,8 +26,10 @@ const STATIC_LOOKUPS = {
  * yields an identical version on every instance; callers with different sections get
  * different versions because their payloads differ.
  */
-export const computeLookupVersion = (payload: ILookupPayload): string =>
-  `lk_${createHash('sha256').update(JSON.stringify(payload)).digest('hex').slice(0, LOOKUP_VERSION_HASH_LENGTH)}`;
+export const computeLookupVersion = (payload: ILookupPayload): string => {
+  const digest = createHash('sha256').update(JSON.stringify(payload)).digest('hex');
+  return `lk_${digest.slice(0, LOOKUP_VERSION_HASH_LENGTH)}`;
+};
 
 /** Builds the lookups visible to a caller holding `permissions`. */
 export async function getLookups(permissions: readonly string[]): Promise<ILookups> {
@@ -35,7 +37,9 @@ export async function getLookups(permissions: readonly string[]): Promise<ILooku
   const [{ categories }, paymentMethods, staff] = await Promise.all([
     getCachedLookups(),
     listActivePaymentMethods(),
-    canSeeStaff ? listActiveStaff() : Promise.resolve<readonly IStaffOption[] | undefined>(undefined),
+    canSeeStaff
+      ? listActiveStaff()
+      : Promise.resolve<readonly IStaffOption[] | undefined>(undefined),
   ]);
   const payload: ILookupPayload = {
     ...STATIC_LOOKUPS,

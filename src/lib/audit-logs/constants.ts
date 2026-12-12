@@ -16,6 +16,8 @@ export const AuditEntityType = {
   Customer: 'customer',
   PaymentMethod: 'payment_method',
   Business: 'business',
+  DayClosing: 'day_closing',
+  Device: 'device',
   Auth: 'auth',
   Export: 'export',
 } as const;
@@ -28,6 +30,7 @@ export const AuditAction = {
   Refund: 'refund',
   Deactivate: 'deactivate',
   Reactivate: 'reactivate',
+  Delete: 'delete',
   PermissionsChange: 'permissions_change',
   Login: 'login',
   LoginFailed: 'login_failed',
@@ -39,7 +42,7 @@ export type TAuditAction = (typeof AuditAction)[keyof typeof AuditAction];
 export interface IEntityTypeMatch {
   /** Stored `entity_type` values. */
   readonly entityTypes: readonly string[];
-  /** Stored action codes that also belong to this spec entity type (rows without an entity type). */
+  /** Stored action codes that also belong to this spec entity type (rows with no entity type). */
   readonly actions?: readonly string[];
   /** Stored action prefix that belongs to this spec entity type (e.g. `auth.`). */
   readonly actionPrefix?: string;
@@ -54,7 +57,10 @@ export const ENTITY_TYPE_MATCH: Record<TAuditEntityType, IEntityTypeMatch> = {
   item: { entityTypes: ['item'] },
   customer: { entityTypes: ['customer'] },
   payment_method: { entityTypes: ['payment_method'] },
-  business: { entityTypes: ['business'] },
+  // The business module stores its audit rows under the table name.
+  business: { entityTypes: ['business_settings', 'business'] },
+  day_closing: { entityTypes: ['day_closing'] },
+  device: { entityTypes: ['device'] },
   // Login/logout rows carry no entity type; session rows use 'session'.
   auth: { entityTypes: ['session'], actionPrefix: 'auth.' },
   export: {
@@ -72,6 +78,9 @@ export const ACTION_CODES: Record<TAuditAction, readonly string[]> = {
     'item.created',
     'customer.created',
     'user.create',
+    'payment_method.created',
+    'day_closing.closed',
+    'device.registered',
   ],
   update: [
     'transaction.updated',
@@ -84,6 +93,10 @@ export const ACTION_CODES: Record<TAuditAction, readonly string[]> = {
     'category.kind_changed',
     'subcategory.renamed',
     'subcategory.reordered',
+    'payment_method.updated',
+    'business.updated',
+    'business.setup_completed',
+    'device.reassigned',
   ],
   cancel: ['transaction.cancelled', 'refund.cancelled'],
   refund: ['refund.created'],
@@ -93,6 +106,7 @@ export const ACTION_CODES: Record<TAuditAction, readonly string[]> = {
     'subcategory.deactivated',
     'item.deactivated',
     'customer.deactivated',
+    'payment_method.deactivated',
   ],
   reactivate: [
     'user.reactivate',
@@ -100,6 +114,16 @@ export const ACTION_CODES: Record<TAuditAction, readonly string[]> = {
     'subcategory.reactivated',
     'item.reactivated',
     'customer.reactivated',
+    'payment_method.reactivated',
+  ],
+  delete: [
+    'category.deleted',
+    'item.deleted',
+    'subcategory.deleted',
+    'transaction.deleted',
+    'customer.deleted',
+    'user.deleted',
+    'device.unregistered',
   ],
   permissions_change: ['user.permissions_update', 'user.role_change'],
   login: ['auth.login'],

@@ -12,7 +12,7 @@ interface IRouteParams {
 
 // SUB-01 — Create a subcategory (categoryId comes from the path only).
 export function POST(req: NextRequest, { params }: IRouteParams): Promise<NextResponse> {
-  return handleRoute(req, [CategoryPermission.Manage], async ({ audit, requestId }) => {
+  return handleRoute(req, [CategoryPermission.Edit], async ({ audit, requestId }) => {
     const categoryId = parseId((await params).categoryId, 'categoryId');
     const input = parseBody(subcategoryCreateSchema, await readJsonBody(req));
     return success(await createSubcategory(audit, categoryId, input), requestId, { status: 201 });

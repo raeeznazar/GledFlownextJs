@@ -60,7 +60,7 @@ describe("ROL-01 / ROL-02", () => {
     const roles = Object.fromEntries(body.data.map((r: { name: string }) => [r.name, r]));
     expect(Object.keys(roles).sort()).toEqual(["Admin", "CEO", "Staff"]);
     expect(roles.Admin.permissions).toHaveLength(PERMISSION_DEFINITIONS.length);
-    expect(roles.Staff.permissions).toHaveLength(6);
+    expect(roles.Staff.permissions).toHaveLength(8);
     expect(roles.CEO.permissions).toEqual(["analytics:view", "report:export", "report:view"]);
     expect(roles.CEO.experience).toBe("intelligence");
     expect(roles.Staff.isSystem).toBe(true);

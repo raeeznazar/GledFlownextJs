@@ -12,7 +12,7 @@ import { GET as exportGet } from './export/route';
 import { GET as listGet, POST as createPost } from './route';
 import { POST as cancelPost } from './[transactionId]/cancel/route';
 import { POST as refundPost } from './[transactionId]/refunds/route';
-import { GET as detailGet, PATCH as editPatch } from './[transactionId]/route';
+import { DELETE as deleteHandler, GET as detailGet, PATCH as editPatch } from './[transactionId]/route';
 
 // Integration: real database + real JWT sessions. Requires a MIGRATED and SEEDED *test*
 // database (npm run seed; npx tsx src/prisma/seed-txn-fixtures.ts). Refuses to run elsewhere.
@@ -118,6 +118,8 @@ SUITE('Transactions API (TXN-01..TXN-07)', () => {
     call(editPatch, 'PATCH', `/${id}`, { token, id, body });
   const cancel = async (id: string, body: unknown, token = admin): Promise<IResult> =>
     call(cancelPost, 'POST', `/${id}/cancel`, { token, id, body });
+  const remove = async (id: string, token = admin): Promise<IResult> =>
+    call(deleteHandler, 'DELETE', `/${id}`, { token, id });
   const list = async (query: string, token = admin): Promise<IResult> =>
     call(listGet, 'GET', '', { token, query });
 
@@ -171,7 +173,7 @@ SUITE('Transactions API (TXN-01..TXN-07)', () => {
     const cash = await first(orm.PaymentMethod.where({ name: 'Cash' }).first(), 'Cash');
     const upi = await first(orm.PaymentMethod.where({ name: 'UPI' }).first(), 'UPI');
 
-    const inactiveCat = await orm.Category.create({ name: `Inactive ${tag}`, kind: 'income', status: 'inactive' });
+    const inactiveCat = await orm.Category.create({ name: `Inactive ${tag}`, status: 'inactive' });
     const inactiveSub = await orm.Subcategory.create({ name: `InSub ${tag}`, categoryId: incomeCat.id, status: 'inactive' });
     const inactiveItem = await orm.Item.create({
       name: `Inactive item ${tag}`, itemType: 'product', categoryId: incomeCat.id, status: 'inactive',
@@ -250,6 +252,28 @@ SUITE('Transactions API (TXN-01..TXN-07)', () => {
       expect(r.json.data.payeeName).toBe('Kerala Paper Traders');
     });
 
+    it('creates an expense without a category or subcategory', async () => {
+      const r = await createExpense({ categoryId: undefined, subcategoryId: undefined });
+      expect(r.status).toBe(201);
+      expect(r.json.data.category).toBeNull();
+      expect(r.json.data.subcategory).toBeNull();
+    });
+
+    it('rejects a subcategory on an expense that has no category', async () => {
+      const r = await createExpense({ categoryId: undefined, subcategoryId: ids.sub });
+      expect(r.status).toBe(422);
+    });
+
+    it('gates expenses by expense:* permissions, not transaction:*', async () => {
+      // Staff holds expense:create and expense:view_own, but neither expense:delete nor expense:cancel_*.
+      const mine = (await createExpense({}, staffA)).json.data;
+      expect((await detail(mine.id, staffA)).status).toBe(200);
+      expect((await remove(mine.id, staffA)).status).toBe(403);
+      expect((await cancel(mine.id, { reason: 'mistake', version: 1 }, staffA)).status).toBe(403);
+      const theirs = (await createExpense({}, staffB)).json.data;
+      expect((await detail(theirs.id, staffA)).status).toBe(404);
+    });
+
     it('rejects type refund with USE_REFUND_ENDPOINT', async () => {
       const r = await call(createPost, 'POST', '', { token: admin, key: newKey(), body: { type: 'refund' } });
       expect(r.status).toBe(422);
@@ -258,7 +282,6 @@ SUITE('Transactions API (TXN-01..TXN-07)', () => {
 
     it.each([
       ['inactive category', { categoryId: 'inactiveCat' }, 'REFERENCE_INACTIVE'],
-      ['expense category on income', { categoryId: 'expenseCat', subcategoryId: null, itemId: null }, 'CATEGORY_KIND_MISMATCH'],
       ['inactive subcategory', { subcategoryId: 'inactiveSub', itemId: null }, 'REFERENCE_INACTIVE'],
       ['subcategory of another category', { subcategoryId: 'otherSub', itemId: null }, 'SUBCATEGORY_NOT_IN_CATEGORY'],
       ['inactive item', { itemId: 'inactiveItem', subcategoryId: null }, 'REFERENCE_INACTIVE'],
@@ -274,12 +297,6 @@ SUITE('Transactions API (TXN-01..TXN-07)', () => {
       expect(r.json.error.code).toBe(code);
     });
 
-    it('rejects an expense with an income category', async () => {
-      const r = await createExpense({ categoryId: ids.incomeCat });
-      expect(r.status).toBe(422);
-      expect(r.json.error.code).toBe('CATEGORY_KIND_MISMATCH');
-    });
-
     it.each([
       ['future occurredAt', { occurredAt: new Date(Date.now() + 3600_000).toISOString() }, 'occurredAt', 'IN_FUTURE'],
       ['zero quantity', { quantity: '0' }, 'quantity', 'MUST_BE_POSITIVE'],
@@ -290,7 +307,7 @@ SUITE('Transactions API (TXN-01..TXN-07)', () => {
       ['numeric (non-string) money', { unitPrice: 15 }, 'unitPrice', 'INVALID_FORMAT'],
       ['discount above subtotal', { discountAmount: '450.01' }, 'discountAmount', 'OUT_OF_RANGE'],
       ['missing payment method', { paymentMethodId: undefined }, 'paymentMethodId', 'REQUIRED'],
-      ['long remarks', { remarks: 'x'.repeat(501) }, 'remarks', 'TOO_LONG'],
+      ['long remarks', { remarks: 'x'.repeat(2001) }, 'remarks', 'TOO_LONG'],
     ])('validates %s', async (_name, over, field, code) => {
       const r = await createIncome(over);
       expect(r.status).toBe(422);
@@ -705,7 +722,6 @@ SUITE('Transactions API (TXN-01..TXN-07)', () => {
       const inc = (await createIncome()).json.data;
       expect((await edit(inc.id, { version: 1, paymentMethodId: ids.inactivePm })).json.error.code).toBe('REFERENCE_INACTIVE');
       expect((await edit(inc.id, { version: 1, customerId: ids.inactiveCustomer })).json.error.code).toBe('REFERENCE_INACTIVE');
-      expect((await edit(inc.id, { version: 1, categoryId: ids.expenseCat })).json.error.code).toBe('CATEGORY_KIND_MISMATCH');
       expect((await edit(inc.id, { version: 1, discountAmount: '9999.00' })).json.error.code).toBe('VALIDATION_FAILED');
       expect((await edit(inc.id, { version: 1, customerId: randomUUID() })).status).toBe(422);
       // clearing optional references is allowed; unit cost snapshot cleared with the item
@@ -755,7 +771,7 @@ SUITE('Transactions API (TXN-01..TXN-07)', () => {
       const inc = (await createIncome()).json.data;
       expect((await cancel(inc.id, { version: 1 })).json.error.details[0]).toMatchObject({ field: 'reason', code: 'REQUIRED' });
       expect((await cancel(inc.id, { reason: 'ab', version: 1 })).json.error.details[0].code).toBe('TOO_SHORT');
-      expect((await cancel(inc.id, { reason: 'x'.repeat(501), version: 1 })).json.error.details[0].code).toBe('TOO_LONG');
+      expect((await cancel(inc.id, { reason: 'x'.repeat(2001), version: 1 })).json.error.details[0].code).toBe('TOO_LONG');
       expect((await cancel(inc.id, { reason: 'valid reason' })).json.error.details[0]).toMatchObject({ field: 'version', code: 'REQUIRED' });
       const stale = await cancel(inc.id, { reason: 'valid reason', version: 9 });
       expect(stale.status).toBe(409);
@@ -857,6 +873,68 @@ SUITE('Transactions API (TXN-01..TXN-07)', () => {
       const logs = await db.orm.public.AuditLog.where({ action: 'transaction.exported', userId: adminId }).all();
       expect(logs.length).toBeGreaterThan(0);
       expect(logs.some(l => (l.metadata as { format?: string } | null)?.format === 'csv')).toBe(true);
+    });
+  });
+
+  describe('Delete (admin only)', () => {
+    it('is refused without transaction:delete', async () => {
+      const inc = (await createIncome()).json.data;
+      const res = await remove(inc.id, staffA);
+      expect(res.status).toBe(403);
+      expect((await detail(inc.id)).status).toBe(200);
+    });
+
+    it('deletes a transaction and audits it', async () => {
+      const inc = (await createIncome()).json.data;
+      const res = await remove(inc.id);
+      expect(res.status).toBe(200);
+      expect(res.json.data).toMatchObject({ id: inc.id });
+      expect((await detail(inc.id)).status).toBe(404);
+      const logs = await db.orm.public.AuditLog.where({ entityId: inc.id, action: 'transaction.deleted' }).all();
+      expect(logs).toHaveLength(1);
+      expect((await remove(inc.id)).status).toBe(404);
+    });
+
+    it('refuses an income that still has refunds, then recomputes the original after a refund is deleted', async () => {
+      const inc = (await createIncome()).json.data;
+      const r1 = (await refund(inc.id, { amount: '150.00' })).json.data;
+      const blocked = await remove(inc.id);
+      expect(blocked.status).toBe(409);
+      expect(blocked.json.error.code).toBe('TRANSACTION_HAS_REFUNDS');
+
+      expect((await remove(r1.refund.id)).status).toBe(200);
+      const d = (await detail(inc.id)).json.data;
+      expect(d.status).toBe('completed');
+      expect(d.refundSummary.refundedAmount).toBe('0.00');
+      expect((await remove(inc.id)).status).toBe(200);
+    });
+
+    it('keeps a cancelled original cancelled when its cancelled refund is deleted', async () => {
+      const inc = (await createIncome()).json.data;
+      const r1 = (await refund(inc.id, { amount: '150.00' })).json.data;
+      const cancelled = await cancel(r1.refund.id, { reason: 'refund entered twice', version: 1 });
+      expect(cancelled.status).toBe(200);
+      const second = await cancel(inc.id, { reason: 'income entered twice', version: 2 });
+      expect(second.status).toBe(200);
+      expect((await remove(r1.refund.id)).status).toBe(200);
+      expect((await detail(inc.id)).json.data.status).toBe('cancelled');
+    });
+
+    it('deletes an income with only cancelled refunds and their idempotency keys', async () => {
+      const inc = (await createIncome()).json.data;
+      const r1 = (await refund(inc.id, { amount: '150.00' })).json.data;
+      const cancelled = await cancel(r1.refund.id, { reason: 'refund entered twice', version: 1 });
+      expect(cancelled.status).toBe(200);
+      const res = await remove(inc.id);
+      expect(res.status).toBe(200);
+      expect((await detail(r1.refund.id)).status).toBe(404);
+      const keys = await db.orm.public.IdempotencyKey.where({ userId: adminId }).all();
+      const left = keys.filter(k => JSON.stringify(k.responseBody).includes(inc.id)
+        || JSON.stringify(k.responseBody).includes(r1.refund.id));
+      expect(left).toHaveLength(0);
+      const log = await db.orm.public.AuditLog
+        .where({ entityId: inc.id, action: 'transaction.deleted' }).first();
+      expect(log).not.toBeNull();
     });
   });
 });

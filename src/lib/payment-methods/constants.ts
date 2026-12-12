@@ -17,6 +17,13 @@ export const CODE_PATTERN = /^[a-z0-9_]+$/;
 /** Name/code conflict probes fetch the excluded row plus at most one other. */
 export const CONFLICT_PROBE_LIMIT = 2;
 
+/** Methods every business starts with; `npm run seed` adds any that are missing (by code). */
+export const DEFAULT_PAYMENT_METHODS = [
+  { name: 'Cash', code: 'cash', sortOrder: 0 },
+  { name: 'Online', code: 'online', sortOrder: 1 },
+  { name: 'Cheque', code: 'cheque', sortOrder: 2 },
+] as const;
+
 export const PaymentMethodSortField = {
   Name: 'name',
   SortOrder: 'sortOrder',

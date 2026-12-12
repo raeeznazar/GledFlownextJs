@@ -6,8 +6,8 @@ export function Logo({ className }: { className?: string }) {
     <div className={cn("flex items-center gap-3", className)}>
       <BrandMark className="shrink-0" />
       <div className="flex flex-col leading-tight">
-        <span className="text-[15px] font-bold text-ink">Gled Flow</span>
-        <span className="text-[11px] font-medium uppercase tracking-wide text-ink-muted">
+        <span className="text-[15px] font-semibold tracking-[-0.02em] text-ink">Gled Flow</span>
+        <span className="text-[10px] font-medium uppercase tracking-[0.14em] text-ink-faint">
           Business OS
         </span>
       </div>

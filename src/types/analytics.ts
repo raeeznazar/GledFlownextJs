@@ -83,6 +83,7 @@ export interface TransactionListItem {
   occurredAt: string;
   total: string;
   category: { id: string; name: string } | null;
+  subcategory?: { id: string; name: string } | null;
   customer: { id: string; name: string } | null;
   payeeName: string | null;
 }

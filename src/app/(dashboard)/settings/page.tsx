@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { Building2, LogOut, Moon } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { ComingSoon } from "@/components/layout/ComingSoon";
@@ -13,6 +14,7 @@ import { useAuthStore } from "@/stores/auth-store";
 
 export default function SettingsPage() {
   const user = useAuthStore((s) => s.user);
+  const roleName = useAuthStore((s) => s.me?.role.name);
   const { logout, isLoggingOut } = useLogout();
 
   return (
@@ -34,11 +36,16 @@ export default function SettingsPage() {
               <p className="text-body-sm text-ink-muted">{user?.email}</p>
             </div>
           </div>
-          {user && (
-            <Badge tone="brand" className="capitalize">
-              {user.role}
-            </Badge>
-          )}
+          <div className="flex items-center gap-3">
+            {user && (
+              <Badge tone="brand" className="capitalize">
+                {roleName}
+              </Badge>
+            )}
+            <Link href="/profile" className="text-body-sm font-medium text-brand">
+              View profile
+            </Link>
+          </div>
         </CardContent>
       </Card>
 

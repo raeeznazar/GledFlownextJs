@@ -2,17 +2,26 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   createStaffMember,
   deactivateStaffMember,
+  deleteStaffMember,
+  resetStaffPassword,
   fetchPermissionCatalog,
   fetchRoles,
   fetchStaff,
+  fetchStaffMember,
   fetchUserPermissions,
   reactivateStaffMember,
   saveUserPermissions,
+  updateStaffMember,
+  type UpdateStaffInput,
 } from '@/services/staff-service';
 import { useToast } from '@/components/ui/toast';
 
 export function useStaff() {
   return useQuery({ queryKey: ['staff'], queryFn: fetchStaff });
+}
+
+export function useStaffMember(id: string) {
+  return useQuery({ queryKey: ['staff', 'detail', id], queryFn: () => fetchStaffMember(id) });
 }
 
 export function useRoles() {
@@ -48,6 +57,35 @@ export function useCreateStaffMember() {
     },
     onError: (error: Error) =>
       show({ tone: 'danger', title: 'Could not add staff', description: error.message }),
+  });
+}
+
+export function useUpdateStaffMember() {
+  const queryClient = useQueryClient();
+  const { show } = useToast();
+  return useMutation({
+    mutationFn: ({ id, input }: { id: string; input: UpdateStaffInput }) =>
+      updateStaffMember(id, input),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['staff'] });
+      show({ tone: 'success', title: 'Staff member updated' });
+    },
+    onError: (error: Error) =>
+      show({ tone: 'danger', title: 'Update failed', description: error.message }),
+  });
+}
+
+export function useDeleteStaffMember() {
+  const queryClient = useQueryClient();
+  const { show } = useToast();
+  return useMutation({
+    mutationFn: deleteStaffMember,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['staff'] });
+      show({ tone: 'info', title: 'Staff member deleted' });
+    },
+    onError: (error: Error) =>
+      show({ tone: 'danger', title: 'Delete failed', description: error.message }),
   });
 }
 
@@ -88,5 +126,18 @@ export function useSaveUserPermissions() {
     },
     onError: (error: Error) =>
       show({ tone: 'danger', title: 'Permissions not saved', description: error.message }),
+  });
+}
+
+/** The caller shows the new password once; the hook only reports failures. */
+export function useResetStaffPassword() {
+  const queryClient = useQueryClient();
+  const { show } = useToast();
+  return useMutation({
+    mutationFn: ({ id, temporaryPassword }: { id: string; temporaryPassword: string }) =>
+      resetStaffPassword(id, temporaryPassword),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['staff'] }),
+    onError: (error: Error) =>
+      show({ tone: 'danger', title: 'Could not reset password', description: error.message }),
   });
 }

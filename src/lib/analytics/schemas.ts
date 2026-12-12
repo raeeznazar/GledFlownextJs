@@ -1,10 +1,12 @@
 import { z } from 'zod';
 
+import { readAnalyticsConfig } from '../common/config';
 import { isRealCalendarDate } from '../common/dates';
 import { validationFailed } from '../common/errors';
 import { sortOrderField } from '../common/pagination';
 import { DetailCode, addCoded, intParam, zodToDetails } from '../common/validation';
 import { DatePreset, type TDatePreset } from '../transactions/constants';
+import { parseYmd } from '../transactions/date-range';
 
 import {
   BreakdownDimension,
@@ -26,6 +28,7 @@ import {
   type TBreakdownDimension,
   type TItemRankBy,
 } from './constants';
+import { daysBetween } from './date-range';
 
 const UUID = z.string().uuid();
 const DATE_PRESETS = Object.values(DatePreset) as [TDatePreset, ...TDatePreset[]];
@@ -64,6 +67,24 @@ export function checkRange(
   }
 }
 
+/**
+ * `checkRange` plus a ceiling on a custom range's length (config: ANALYTICS_MAX_RANGE_DAYS), for
+ * the endpoints that aggregate over the whole window (summary, breakdown, items, insights).
+ */
+export function checkRangeWithLimit(
+  value: { datePreset?: string; dateFrom?: string; dateTo?: string },
+  ctx: z.RefinementCtx,
+): void {
+  checkRange(value, ctx);
+  if (value.dateFrom === undefined || value.dateTo === undefined || value.dateFrom > value.dateTo) {
+    return; // incomplete or inverted ranges are reported elsewhere
+  }
+  const maxDays = readAnalyticsConfig().maxRangeDays;
+  if (daysBetween(parseYmd(value.dateFrom), parseYmd(value.dateTo)) > maxDays) {
+    addCoded(ctx, DetailCode.OutOfRange, `The date range can cover at most ${maxDays} days.`);
+  }
+}
+
 const csvOf = <TValue extends string>(
   allowed: readonly TValue[],
   field: string,
@@ -89,7 +110,7 @@ export const summaryQuerySchema = z
     ...rangeFields,
     metrics: csvOf(Object.values(SummaryMetric), 'metric'),
   })
-  .superRefine(checkRange);
+  .superRefine(checkRangeWithLimit);
 
 export const trendsQuerySchema = z
   .object({
@@ -110,7 +131,7 @@ export const breakdownQuerySchema = z
     limit: intParam(1, MAX_BREAKDOWN_LIMIT).default(DEFAULT_BREAKDOWN_LIMIT),
   })
   .superRefine((value, ctx) => {
-    checkRange(value, ctx);
+    checkRangeWithLimit(value, ctx);
     if (value.dimension === BreakdownDimension.Subcategory && !value.categoryId) {
       addCoded(ctx, DetailCode.Required, 'categoryId is required with dimension=subcategory.');
     }
@@ -129,7 +150,7 @@ export const itemsQuerySchema = z
     limit: intParam(1, MAX_ITEMS_LIMIT).default(DEFAULT_ITEMS_LIMIT),
     page: intParam(1, 10_000).default(1),
   })
-  .superRefine(checkRange);
+  .superRefine(checkRangeWithLimit);
 
 export const itemDetailQuerySchema = z
   .object({
@@ -146,7 +167,7 @@ export const insightsQuerySchema = z
     limit: intParam(1, MAX_INSIGHTS_LIMIT).default(DEFAULT_INSIGHTS_LIMIT),
     kind: z.enum([InsightKind.Insight, InsightKind.Opportunity]).optional(),
   })
-  .superRefine(checkRange);
+  .superRefine(checkRangeWithLimit);
 
 export const itemIdSchema = UUID;
 

@@ -5,11 +5,11 @@ export type BadgeTone = "neutral" | "success" | "warning" | "danger" | "info" | 
 
 const toneClasses: Record<BadgeTone, string> = {
   neutral: "bg-surface-100 text-ink-muted border-border",
-  success: "bg-success-bg text-success border-success/20",
-  warning: "bg-warning-bg text-warning border-warning/20",
-  danger: "bg-danger-bg text-danger border-danger/20",
-  info: "bg-info-bg text-info border-info/20",
-  brand: "bg-brand-subtle text-brand border-brand/20",
+  success: "bg-success-bg text-success border-success/15",
+  warning: "bg-warning-bg text-warning border-warning/15",
+  danger: "bg-danger-bg text-danger border-danger/15",
+  info: "bg-info-bg text-info border-info/15",
+  brand: "bg-brand-subtle text-brand border-brand/15",
 };
 
 export interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
@@ -21,7 +21,7 @@ export function Badge({ className, tone = "neutral", dot, children, ...props }: 
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 rounded-[var(--radius-full)] border px-2.5 py-1 text-caption font-medium whitespace-nowrap",
+        "inline-flex items-center gap-1.5 rounded-[var(--radius-full)] border px-2 py-0.5 text-caption font-medium whitespace-nowrap",
         toneClasses[tone],
         className
       )}

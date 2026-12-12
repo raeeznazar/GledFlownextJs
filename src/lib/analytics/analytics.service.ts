@@ -54,7 +54,12 @@ import {
   type IExpenseCategoryChange,
   type IInsightContext,
 } from './insights';
-import { buildItemMetrics, toItemRowJson, type IItemMetrics } from './item-metrics';
+import {
+  buildItemMetrics,
+  toItemRowJson,
+  type IItemMetrics,
+  type IItemRowJson,
+} from './item-metrics';
 import {
   averagePerDay,
   buildMetric,
@@ -83,6 +88,13 @@ import {
   type IBreakdownRow,
   type ITrendRow,
 } from './repository';
+import type {
+  IBreakdownJson,
+  ISummaryResult,
+  ITrendsResult,
+  TSummaryMetricValue,
+  TTrendBucketJson,
+} from './types';
 import type {
   TBreakdownQuery,
   TInsightsQuery,
@@ -126,7 +138,7 @@ export async function getSummary(
   actor: IAnalyticsActor,
   query: TSummaryQuery,
   now: Date = new Date(),
-): Promise<Record<string, unknown>> {
+): Promise<ISummaryResult> {
   const ranges = resolveAnalyticsRanges(query, actor.timeZone, now);
   const requested = query.metrics ?? ALL_SUMMARY_METRICS;
   return cachedAnalytics(
@@ -148,7 +160,7 @@ export async function getSummary(
 
       const moneyMetric = (pick: (figures: IFigures) => TDecimal) =>
         buildMetric(pick(current), previous ? pick(previous) : null);
-      const catalogue: Record<TSummaryMetric, () => unknown> = {
+      const catalogue: Record<TSummaryMetric, () => TSummaryMetricValue> = {
         grossRevenue: () => moneyMetric(f => f.grossRevenue),
         refunds: () => moneyMetric(f => f.refunds),
         netRevenue: () => moneyMetric(f => f.netRevenue),
@@ -174,18 +186,20 @@ export async function getSummary(
               : null,
           ),
       };
-      const metrics: Record<string, unknown> = {};
+      const metrics: ISummaryResult['metrics'] = {};
       for (const metric of requested) {
         metrics[metric] = catalogue[metric]();
       }
 
-      const data: Record<string, unknown> = {
+      const data: {
+        -readonly [K in keyof ISummaryResult]: ISummaryResult[K];
+      } = {
         range: rangeToJson(ranges.range),
         compareRange: ranges.compareRange ? compareRangeToJson(ranges.compareRange) : null,
         metrics,
       };
       if (largest) {
-        data['largestExpense'] = {
+        data.largestExpense = {
           amount: formatMoney(largest.amount),
           category: largest.categoryId
             ? { id: largest.categoryId, name: largest.categoryName }
@@ -193,10 +207,10 @@ export async function getSummary(
           occurredOn: largest.occurredOn,
         };
       } else if (!query.metrics || wants(SummaryMetric.Expenses)) {
-        data['largestExpense'] = null;
+        data.largestExpense = null;
       }
       if (WATERFALL_METRICS.every(wants)) {
-        data['waterfall'] = [
+        data.waterfall = [
           { step: 'grossRevenue', value: money(current.grossRevenue) },
           { step: 'refunds', value: negatedMoney(current.refunds) },
           { step: 'netRevenue', value: money(current.netRevenue) },
@@ -224,7 +238,7 @@ function fillBuckets(
   granularity: TGranularity,
   rows: readonly ITrendRow[],
   metrics: readonly TTrendMetric[],
-): Array<Record<string, string>> {
+): TTrendBucketJson[] {
   const byBucket = new Map(rows.map(row => [row.bucket, row]));
   return bucketStarts(range.from, range.to, granularity).map(start => {
     const row = byBucket.get(start);
@@ -239,7 +253,7 @@ function fillBuckets(
       expenses,
       profit: net.minus(expenses),
     };
-    const bucket: Record<string, string> = { start, label: bucketLabel(start, granularity) };
+    const bucket: TTrendBucketJson = { start, label: bucketLabel(start, granularity) };
     for (const metric of metrics) {
       bucket[metric] = formatMoney(values[metric]);
     }
@@ -251,7 +265,7 @@ export async function getTrends(
   actor: IAnalyticsActor,
   query: TTrendsQuery,
   now: Date = new Date(),
-): Promise<Record<string, unknown>> {
+): Promise<ITrendsResult> {
   const ranges = resolveAnalyticsRanges(query, actor.timeZone, now);
   assertBucketLimit(ranges.range, query.granularity);
   const metrics = query.metrics ?? ALL_TREND_METRICS;
@@ -266,12 +280,12 @@ export async function getTrends(
           ? aggregateTrend(db, ranges.compareRange, query.granularity, actor.timeZone, '')
           : Promise.resolve(null),
       ]);
-      const data: Record<string, unknown> = {
+      const data: { -readonly [K in keyof ITrendsResult]: ITrendsResult[K] } = {
         granularity: query.granularity,
         buckets: fillBuckets(ranges.range, query.granularity, currentRows, metrics),
       };
       if (ranges.compareRange && previousRows) {
-        data['compareBuckets'] = fillBuckets(
+        data.compareBuckets = fillBuckets(
           ranges.compareRange,
           query.granularity,
           previousRows,
@@ -393,20 +407,12 @@ export async function getBreakdown(
   actor: IAnalyticsActor,
   query: TBreakdownQuery,
   now: Date = new Date(),
-): Promise<Record<string, unknown>> {
+): Promise<IBreakdownJson> {
   const ranges = resolveAnalyticsRanges(query, actor.timeZone, now);
   if (query.categoryId) {
     const category = await findCategoryRef(db, query.categoryId);
     if (!category) {
       throw invalidField('categoryId', 'NOT_FOUND_OR_INACTIVE', 'Category not found.');
-    }
-    const expected = query.type === 'expense' ? 'expense' : 'income';
-    if (category.kind !== expected) {
-      throw invalidField(
-        'categoryId',
-        'MISMATCH',
-        `A ${expected} category is required for type=${query.type}.`,
-      );
     }
   }
   return cachedAnalytics(
@@ -502,7 +508,7 @@ export async function getItemRankings(
   actor: IAnalyticsActor,
   query: TItemsQuery,
   now: Date = new Date(),
-): Promise<{ items: Record<string, unknown>[]; meta: IPageMeta }> {
+): Promise<{ items: IItemRowJson[]; meta: IPageMeta }> {
   const costEnabled = readAnalyticsConfig().costEnabled;
   if (!costEnabled && (query.rankBy === ItemRankBy.Profit || query.rankBy === ItemRankBy.Margin)) {
     throw costDataUnavailable();
@@ -726,13 +732,13 @@ export async function getInsights(
           .map((row): IExpenseCategoryChange => ({
             categoryId: row.key as string,
             name: row.label,
-            value: row.value.toNumber(),
-            previous: (row.previous ?? ZERO).toNumber(),
+            value: row.value,
+            previous: row.previous ?? ZERO,
             changePct: row.changePct,
           })),
         weekdays: weekdays.rows.map(row => ({
           dayOfWeek: Number(row.key),
-          value: row.value.toNumber(),
+          value: row.value,
         })),
       };
       return { generatedAt, insufficientData: false, ...runInsightRules(context) };

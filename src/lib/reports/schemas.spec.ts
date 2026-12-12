@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { ApiError } from '../common/errors';
 
-import { createExportBodySchema, parseReportExportQuery, parseReportQuery, parseReportType } from './schemas';
+import { parseReportExportQuery, parseReportQuery, parseReportType } from './schemas';
 
 const q = (query: string) => () => parseReportQuery(new URLSearchParams(query));
 
@@ -57,15 +57,5 @@ describe('RPT-02 query', () => {
     expect(parseReportExportQuery(new URLSearchParams('datePreset=today&format=pdf')).format).toBe('pdf');
     expect(() => parseReportExportQuery(new URLSearchParams('datePreset=today'))).toThrow();
     expect(() => parseReportExportQuery(new URLSearchParams('datePreset=today&format=docx'))).toThrow();
-  });
-});
-
-describe('EXP-01 body (Phase 2 schema)', () => {
-  it('validates a report export request', () => {
-    const ok = createExportBodySchema.safeParse({
-      type: 'report', reportType: 'revenue', format: 'xlsx', filters: { datePreset: 'this_month' },
-    });
-    expect(ok.success).toBe(true);
-    expect(createExportBodySchema.safeParse({ type: 'report', reportType: 'x', format: 'xlsx', filters: {} }).success).toBe(false);
   });
 });

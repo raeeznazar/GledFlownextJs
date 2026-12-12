@@ -1,7 +1,7 @@
 import { and, or } from '@prisma/orm-postgres/orm-client';
 
 import { asFieldProxy, orderByColumn, type TCondition, type TOrmHost } from '../common/db-helpers';
-import { startOfZonedDay, addDays, parseYmd } from '../transactions/date-range';
+import { addDays, parseYmd, startOfZonedDay } from '../transactions/date-range';
 
 import { ACTION_CODES, ENTITY_TYPE_MATCH } from './constants';
 import type { TAuditLogQuery } from './schemas';
@@ -14,21 +14,35 @@ const buildWhere =
     if (query.entityType) {
       const match = ENTITY_TYPE_MATCH[query.entityType];
       const options: TCondition[] = [];
-      if (match.entityTypes.length > 0) options.push(a['entityType'].in(match.entityTypes));
-      if (match.actions) options.push(a['action'].in(match.actions));
+      if (match.entityTypes.length > 0) {
+        options.push(a['entityType'].in(match.entityTypes));
+      }
+      if (match.actions) {
+        options.push(a['action'].in(match.actions));
+      }
       // Prefix is a code constant, but the escape keeps the LIKE literal regardless.
-      if (match.actionPrefix) options.push(a['action'].ilike(`${match.actionPrefix.replace(/[\\%_]/g, m => `\\${m}`)}%`));
+      if (match.actionPrefix) {
+        const escaped = match.actionPrefix.replace(/[\\%_]/g, m => `\\${m}`);
+        options.push(a['action'].ilike(`${escaped}%`));
+      }
       conditions.push(options.length === 1 ? (options[0] as TCondition) : or(...options));
     }
-    if (query.entityId) conditions.push(a['entityId'].eq(query.entityId));
-    if (query.actorId) conditions.push(a['userId'].eq(query.actorId));
-    if (query.action) conditions.push(a['action'].in(ACTION_CODES[query.action]));
+    if (query.entityId) {
+      conditions.push(a['entityId'].eq(query.entityId));
+    }
+    if (query.actorId) {
+      conditions.push(a['userId'].eq(query.actorId));
+    }
+    if (query.action) {
+      conditions.push(a['action'].in(ACTION_CODES[query.action]));
+    }
     if (query.startDate) {
       conditions.push(a['createdAt'].gte(startOfZonedDay(parseYmd(query.startDate), timeZone)));
     }
     if (query.endDate) {
       // Inclusive end day in the business timezone: strictly before the next local midnight.
-      conditions.push(a['createdAt'].lt(startOfZonedDay(addDays(parseYmd(query.endDate), 1), timeZone)));
+      const nextDay = addDays(parseYmd(query.endDate), 1);
+      conditions.push(a['createdAt'].lt(startOfZonedDay(nextDay, timeZone)));
     }
     return and(...conditions);
   };

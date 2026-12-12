@@ -25,6 +25,7 @@ vi.mock('@/hooks/use-dashboard-widgets', () => ({
   useExpenseBreakdown: hooks.expense,
   useBusinessInsights: hooks.insights,
 }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('./RevenueTrendChart', () => ({
   RevenueTrendChart: ({ data }: { data: unknown[] }) =>
     createElement('div', { 'data-chart': 'revenue' }, `points:${data.length}`),
@@ -107,7 +108,7 @@ describe('TodaysTransactionsWidget', () => {
     expect(html(createElement(TodaysTransactionsWidget))).toContain('No transactions yet today.');
   });
 
-  it('renders the customer name, category and type of a row', () => {
+  it('renders the customer, category / subcategory and a show-more link', () => {
     hooks.todays.mockReturnValue(
       state({
         data: [
@@ -117,6 +118,7 @@ describe('TodaysTransactionsWidget', () => {
             occurredAt: '2026-12-11T10:00:00Z',
             total: '1500.00',
             category: { id: 'c1', name: 'Beverages' },
+            subcategory: { id: 's1', name: 'Tea' },
             customer: { id: 'u1', name: 'Asha' },
             payeeName: null,
           },
@@ -128,7 +130,8 @@ describe('TodaysTransactionsWidget', () => {
 
     expect(out).toContain('Asha');
     expect(out).toContain('Beverages');
-    expect(out).toContain('income');
+    expect(out).toContain('Tea');
+    expect(out).toContain('/transactions?date=today');
   });
 
   it('falls back to the payee name when there is no customer', () => {

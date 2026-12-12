@@ -15,7 +15,7 @@ import type {
 
 export const widgetEndpoints = {
   summary: '/v1/dashboard/summary',
-  todaysTransactions: '/v1/transactions?datePreset=today&limit=10',
+  todaysTransactions: '/v1/transactions?datePreset=today&limit=5',
   trend:
     '/v1/analytics/trends?metrics=grossRevenue,expenses&granularity=day&datePreset=last_30_days',
   topProducts: '/v1/analytics/items?rankBy=revenue&limit=5&page=1&datePreset=this_month',

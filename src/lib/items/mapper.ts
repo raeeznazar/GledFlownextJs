@@ -1,7 +1,8 @@
-import type { TEntityStatus } from '../common/constants';
 import { formatMoney } from '../transactions/money';
 
-import type { TItemType } from './constants';
+import { EntityStatus, type TEntityStatus } from '../common/constants';
+
+import { ItemAction, ItemPermission, type TItemAction, type TItemType } from './constants';
 
 export interface IItemRow {
   readonly id: string;
@@ -38,4 +39,31 @@ export const toItemDto = (row: IItemRow): IItemDto => ({
   status: row.status as TEntityStatus,
   createdAt: row.createdAt.toISOString(),
   updatedAt: row.updatedAt.toISOString(),
+});
+
+/** Actions the caller's permissions allow for an item in its current status. */
+export const computeItemActions = (
+  status: TEntityStatus,
+  permissions: readonly string[],
+): TItemAction[] => {
+  const actions: TItemAction[] = [];
+  if (permissions.includes(ItemPermission.Edit) && status === EntityStatus.Active) {
+    actions.push(ItemAction.Edit);
+  }
+  if (permissions.includes(ItemPermission.Deactivate)) {
+    actions.push(status === EntityStatus.Active ? ItemAction.Deactivate : ItemAction.Reactivate);
+  }
+  if (permissions.includes(ItemPermission.Delete)) {
+    actions.push(ItemAction.Delete);
+  }
+  return actions;
+};
+
+/** Adds the caller's `allowedActions` to an item response. */
+export const withItemActions = (
+  item: IItemDto,
+  permissions: readonly string[],
+): IItemDto & { readonly allowedActions: TItemAction[] } => ({
+  ...item,
+  allowedActions: computeItemActions(item.status, permissions),
 });

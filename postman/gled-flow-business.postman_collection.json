@@ -106,7 +106,7 @@
     },
     {
       "name": "BIZ-02 Update profile",
-      "description": "Permission: settings:manage. Auth: Bearer access token.\n\nAll fields optional, at least one required, unknown keys rejected. 200 returns {id,name,businessType,currency,timezone,setupCompleted,updatedAt}. Audit: business.updated.",
+      "description": "Permission: settings:manage. Auth: Bearer access token.\n\nAll fields optional, at least one required, unknown keys rejected. 200 returns {id,name,businessType,currency,timezone,setupCompleted,updatedAt}. Changing timezone after a business day has been closed is refused with 409 BUSINESS_TIMEZONE_LOCKED. Audit: business.updated.",
       "event": [
         {
           "listen": "test",

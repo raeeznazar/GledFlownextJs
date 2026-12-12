@@ -1,4 +1,3 @@
-import type { TCategoryKind } from '../categories/constants';
 import { EntityStatus } from '../common/constants';
 import type { TOrmHost } from '../common/db-helpers';
 import { ApiError, validationFailed, type IFieldError } from '../common/errors';
@@ -7,7 +6,8 @@ import { DetailCode } from '../common/validation';
 import { ErrorCode } from './constants';
 
 export interface IReferenceInput {
-  readonly categoryId: string;
+  /** Null only for an expense, whose category is optional. */
+  readonly categoryId: string | null;
   readonly subcategoryId: string | null;
   readonly itemId: string | null;
   readonly customerId: string | null;
@@ -51,7 +51,6 @@ const inactive = (field: string, label: string): ApiError =>
 
 /**
  * Validates the master-data references of an income/expense (spec TXN-02 rules).
- * `expectedKind` is the category kind required by the transaction type.
  *
  * The independent lookups run together, and each row is read with `FOR SHARE`: a concurrent
  * deactivation (an UPDATE) must wait for this transaction to finish, and one that already
@@ -61,13 +60,14 @@ const inactive = (field: string, label: string): ApiError =>
 export async function validateReferences(
   host: TOrmHost,
   input: IReferenceInput,
-  expectedKind: TCategoryKind,
   active: IActiveChecks,
 ): Promise<IResolvedReferences> {
   const orm = host.orm.public;
 
   const [category, subcategory, item, customer, method] = await Promise.all([
-    orm.Category.where({ id: input.categoryId }).forShare().first(),
+    input.categoryId
+      ? orm.Category.where({ id: input.categoryId }).forShare().first()
+      : Promise.resolve(null),
     input.subcategoryId
       ? orm.Subcategory.where({ id: input.subcategoryId }).forShare().first()
       : Promise.resolve(null),
@@ -78,28 +78,26 @@ export async function validateReferences(
     orm.PaymentMethod.where({ id: input.paymentMethodId }).forShare().first(),
   ]);
 
-  if (!category) {
-    throw missing('categoryId', 'Category');
-  }
-  if (category.kind !== expectedKind) {
-    throw new ApiError(
-      422,
-      ErrorCode.CategoryKindMismatch,
-      `This category cannot be used for ${expectedKind} transactions.`,
-      [
+  if (input.categoryId === null) {
+    if (input.subcategoryId || input.itemId) {
+      throw validationFailed([
         {
-          field: 'categoryId',
+          field: input.subcategoryId ? 'subcategoryId' : 'itemId',
           code: DetailCode.Mismatch,
-          message: `Choose an ${expectedKind} category.`,
+          message: 'Choose a category first.',
         },
-      ],
-    );
-  }
-  if (active.category && category.status !== EntityStatus.Active) {
-    throw inactive('categoryId', 'Category');
+      ]);
+    }
+  } else {
+    if (!category) {
+      throw missing('categoryId', 'Category');
+    }
+    if (active.category && category.status !== EntityStatus.Active) {
+      throw inactive('categoryId', 'Category');
+    }
   }
 
-  if (input.subcategoryId) {
+  if (input.subcategoryId && category) {
     if (!subcategory) {
       throw missing('subcategoryId', 'Subcategory');
     }
@@ -126,6 +124,12 @@ export async function validateReferences(
   if (input.itemId) {
     if (!item) {
       throw missing('itemId', 'Item');
+    }
+    if (!category) {
+      // An item needs a category to be matched against; without one there is nothing to match.
+      throw validationFailed([
+        { field: 'itemId', code: DetailCode.Mismatch, message: 'Choose a category first.' },
+      ]);
     }
     const subcategoryMismatch =
       item.subcategoryId !== null && item.subcategoryId !== input.subcategoryId;

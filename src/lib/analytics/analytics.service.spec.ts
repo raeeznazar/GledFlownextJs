@@ -512,32 +512,8 @@ describe('getBreakdown', () => {
     expect(repo.aggregateBreakdown).not.toHaveBeenCalled();
   });
 
-  it('rejects an income category used with type=expense', async () => {
-    repo.findCategoryRef.mockResolvedValue({ id: CATEGORY_ID, kind: 'income' });
-    const error = await rejection(
-      getBreakdown(
-        actor,
-        breakdownQuery({ type: 'expense', dimension: 'subcategory', categoryId: CATEGORY_ID }),
-        now,
-      ),
-    );
-    expect(error.details).toEqual([expect.objectContaining({ code: 'MISMATCH' })]);
-  });
-
-  it('requires an income category for type=refund', async () => {
-    repo.findCategoryRef.mockResolvedValue({ id: CATEGORY_ID, kind: 'expense' });
-    const error = await rejection(
-      getBreakdown(
-        actor,
-        breakdownQuery({ type: 'refund', dimension: 'subcategory', categoryId: CATEGORY_ID }),
-        now,
-      ),
-    );
-    expect(error.details).toEqual([expect.objectContaining({ code: 'MISMATCH' })]);
-  });
-
-  it('accepts a matching category and forwards the filter', async () => {
-    repo.findCategoryRef.mockResolvedValue({ id: CATEGORY_ID, kind: 'expense' });
+  it('accepts an existing category and forwards the filter', async () => {
+    repo.findCategoryRef.mockResolvedValue({ id: CATEGORY_ID });
     await getBreakdown(
       actor,
       breakdownQuery({ type: 'expense', dimension: 'subcategory', categoryId: CATEGORY_ID }),
@@ -564,9 +540,9 @@ describe('getBreakdown', () => {
       breakdownRow({ key: 'c', label: 'C', value: '30.00' }),
     ]);
     const data = await getBreakdown(actor, breakdownQuery({ limit: 2 }), now);
-    const rows = data['rows'] as Array<Record<string, unknown>>;
-    expect(rows.map(row => row['label'])).toEqual(['B', 'C']);
-    expect(rows.map(row => row['sharePct'])).toEqual([60, 30]);
+    const rows = data.rows;
+    expect(rows.map(row => row.label)).toEqual(['B', 'C']);
+    expect(rows.map(row => row.sharePct)).toEqual([60, 30]);
     expect(data['total']).toBe('100.00');
     expect(data['otherValue']).toBe('10.00');
   });
@@ -577,14 +553,14 @@ describe('getBreakdown', () => {
       breakdownRow({ key: 'a', label: 'Alpha', value: '5.00' }),
     ]);
     const data = await getBreakdown(actor, breakdownQuery(), now);
-    const rows = data['rows'] as Array<Record<string, unknown>>;
-    expect(rows.map(row => row['label'])).toEqual(['Alpha', 'Zeta']);
+    const rows = data.rows;
+    expect(rows.map(row => row.label)).toEqual(['Alpha', 'Zeta']);
   });
 
   it('labels a null category key as Uncategorised', async () => {
     repo.aggregateBreakdown.mockResolvedValue([breakdownRow({ key: null, label: null })]);
     const data = await getBreakdown(actor, breakdownQuery(), now);
-    expect((data['rows'] as Array<Record<string, unknown>>)[0]?.['label']).toBe('Uncategorised');
+    expect((data.rows)[0]?.['label']).toBe('Uncategorised');
   });
 
   it('labels a null subcategory key as No subcategory', async () => {
@@ -595,13 +571,13 @@ describe('getBreakdown', () => {
       breakdownQuery({ dimension: 'subcategory', categoryId: CATEGORY_ID }),
       now,
     );
-    expect((data['rows'] as Array<Record<string, unknown>>)[0]?.['label']).toBe('No subcategory');
+    expect((data.rows)[0]?.['label']).toBe('No subcategory');
   });
 
   it('reports a null share when the total is zero', async () => {
     repo.aggregateBreakdown.mockResolvedValue([breakdownRow({ value: '0.00' })]);
     const data = await getBreakdown(actor, breakdownQuery(), now);
-    expect((data['rows'] as Array<Record<string, unknown>>)[0]?.['sharePct']).toBeNull();
+    expect((data.rows)[0]?.['sharePct']).toBeNull();
   });
 
   it('reports previous values and change when a comparison exists', async () => {
@@ -609,7 +585,7 @@ describe('getBreakdown', () => {
       breakdownRow({ value: '150.00', previous: '100.00' }),
     ]);
     const data = await getBreakdown(actor, breakdownQuery(custom('previous_period')), now);
-    expect((data['rows'] as Array<Record<string, unknown>>)[0]).toMatchObject({
+    expect((data.rows)[0]).toMatchObject({
       previous: '100.00',
       changePct: 50,
     });
@@ -618,7 +594,7 @@ describe('getBreakdown', () => {
   it('reports null previous and change when compare is none', async () => {
     repo.aggregateBreakdown.mockResolvedValue([breakdownRow()]);
     const data = await getBreakdown(actor, breakdownQuery(), now);
-    expect((data['rows'] as Array<Record<string, unknown>>)[0]).toMatchObject({
+    expect((data.rows)[0]).toMatchObject({
       previous: null,
       changePct: null,
     });
@@ -632,7 +608,7 @@ describe('getBreakdown', () => {
   it('fills all seven weekdays in order with zeros for missing days', async () => {
     repo.aggregateBreakdown.mockResolvedValue([breakdownRow({ key: '3', value: '40.00' })]);
     const data = await getBreakdown(actor, breakdownQuery({ dimension: 'dayOfWeek' }), now);
-    const rows = data['rows'] as Array<Record<string, unknown>>;
+    const rows = data.rows;
     expect(rows.map(row => row['key'])).toEqual(['1', '2', '3', '4', '5', '6', '7']);
     expect(rows[0]?.['label']).toBe(WEEKDAYS[0]);
     expect(rows[2]).toMatchObject({ label: WEEKDAYS[2], value: '40.00', count: 1 });
@@ -642,7 +618,7 @@ describe('getBreakdown', () => {
   it('fills 24 hours labelled HH:00', async () => {
     repo.aggregateBreakdown.mockResolvedValue([breakdownRow({ key: '9', value: '5.00' })]);
     const data = await getBreakdown(actor, breakdownQuery({ dimension: 'hourOfDay' }), now);
-    const rows = data['rows'] as Array<Record<string, unknown>>;
+    const rows = data.rows;
     expect(rows).toHaveLength(24);
     expect(rows[0]?.['label']).toBe('00:00');
     expect(rows[9]?.['label']).toBe('09:00');
@@ -665,8 +641,8 @@ describe('getBreakdown', () => {
       breakdownRow({ key: '2026-08', label: null, value: '9.00' }),
     ]);
     const data = await getBreakdown(actor, breakdownQuery({ dimension: 'month' }), now);
-    const rows = data['rows'] as Array<Record<string, unknown>>;
-    expect(rows.map(row => row['label'])).toEqual(['Aug 2026', 'Sep 2026']);
+    const rows = data.rows;
+    expect(rows.map(row => row.label)).toEqual(['Aug 2026', 'Sep 2026']);
   });
 
   it('does not compare month rows even when a comparison exists', async () => {
@@ -678,7 +654,7 @@ describe('getBreakdown', () => {
       breakdownQuery({ ...custom('previous_period'), dimension: 'month' }),
       now,
     );
-    expect((data['rows'] as Array<Record<string, unknown>>)[0]).toMatchObject({
+    expect((data.rows)[0]).toMatchObject({
       previous: null,
       changePct: null,
     });

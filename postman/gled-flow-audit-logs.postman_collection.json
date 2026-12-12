@@ -162,7 +162,7 @@
               }
             ],
             "url": "{{baseUrl}}/api/v1/audit-logs?entityType=transaction",
-            "description": "**Permission:** `audit:view`. entityType: transaction|user|role|category|subcategory|item|customer|payment_method|business|auth|export."
+            "description": "**Permission:** `audit:view`. entityType: transaction|user|role|category|subcategory|item|customer|payment_method|business|day_closing|device|auth|export."
           }
         },
         {

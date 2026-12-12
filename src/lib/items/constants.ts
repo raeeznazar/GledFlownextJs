@@ -2,8 +2,20 @@
 
 export const ItemPermission = {
   View: 'item:view',
-  Manage: 'item:manage',
+  Create: 'item:create',
+  Edit: 'item:edit',
+  Deactivate: 'item:deactivate',
+  Delete: 'item:delete',
 } as const;
+
+/** What the caller may do with one item; the UI shows or hides its buttons from this. */
+export const ItemAction = {
+  Edit: 'edit',
+  Deactivate: 'deactivate',
+  Reactivate: 'reactivate',
+  Delete: 'delete',
+} as const;
+export type TItemAction = (typeof ItemAction)[keyof typeof ItemAction];
 
 export const ItemType = { Product: 'product', Service: 'service' } as const;
 export type TItemType = (typeof ItemType)[keyof typeof ItemType];
@@ -25,7 +37,7 @@ export const ItemErrorCode = {
   ItemAlreadyActive: 'ITEM_ALREADY_ACTIVE',
   /** Implementation choice: the spec is silent on editing an inactive item. */
   ItemInactive: 'ITEM_INACTIVE',
-  CategoryKindMismatch: 'CATEGORY_KIND_MISMATCH',
+  ItemInUse: 'ITEM_IN_USE',
   SubcategoryCategoryMismatch: 'SUBCATEGORY_CATEGORY_MISMATCH',
   SubcategoryInactive: 'SUBCATEGORY_INACTIVE',
 } as const;
@@ -36,6 +48,7 @@ export const ItemAuditAction = {
   Updated: 'item.updated',
   Deactivated: 'item.deactivated',
   Reactivated: 'item.reactivated',
+  Deleted: 'item.deleted',
 } as const;
 
 export const ITEM_AUDIT_ENTITY = 'item';

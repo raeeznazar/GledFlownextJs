@@ -5,7 +5,12 @@ import { validationFailed } from '../common/errors';
 import { paginationFields, SortOrder, sortOrderField } from '../common/pagination';
 import { addCoded, DetailCode, zodToDetails } from '../common/validation';
 
-import { AuditAction, AuditEntityType, type TAuditAction, type TAuditEntityType } from './constants';
+import {
+  AuditAction,
+  AuditEntityType,
+  type TAuditAction,
+  type TAuditEntityType,
+} from './constants';
 
 const ENTITY_TYPES = Object.values(AuditEntityType) as [TAuditEntityType, ...TAuditEntityType[]];
 const ACTIONS = Object.values(AuditAction) as [TAuditAction, ...TAuditAction[]];
@@ -33,7 +38,10 @@ export const auditLogQuerySchema = z
 
 export type TAuditLogQuery = z.output<typeof auditLogQuerySchema>;
 
-/** Spec AUD-01: any invalid query value is a 422 VALIDATION_FAILED with field details. */
+/**
+ * Spec AUD-01 requires any invalid query value to be 422 VALIDATION_FAILED with field details,
+ * so this does NOT use the shared `parseQuery` (that one answers 400 BAD_REQUEST).
+ */
 export function parseAuditLogQuery(params: URLSearchParams): TAuditLogQuery {
   const result = auditLogQuerySchema.safeParse(Object.fromEntries(params.entries()));
   if (!result.success) {

@@ -74,8 +74,9 @@ export const markAllNotificationsRead = (
  * Row lock on the user: concurrent registrations by one user queue here, so the device-limit
  * count below cannot be raced past.
  */
-export const lockUserForDeviceRegistration = (host: TOrmHost, userId: string) =>
-  host.orm.public.User.where({ id: userId }).forNoKeyUpdate().first();
+export async function lockUserForDeviceRegistration(host: TOrmHost, userId: string): Promise<void> {
+  await host.orm.public.User.where({ id: userId }).forNoKeyUpdate().first();
+}
 
 export async function countActiveDevices(host: TOrmHost, userId: string): Promise<number> {
   const result = await host.orm.public.UserDevice.where(d =>

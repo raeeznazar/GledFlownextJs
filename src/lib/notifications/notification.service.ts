@@ -4,6 +4,7 @@ import type { IAuditContext } from '../common/audit.service';
 import { recordAudit } from '../common/audit.service';
 import { readNotificationConfig } from '../common/config';
 import { paginate, type IPageMeta } from '../common/pagination';
+import { logger } from '../logger';
 
 import { DEVICE_AUDIT_ENTITY, DeviceAuditAction } from './constants';
 import { deviceLimitReached, deviceNotFound, notificationNotFound } from './errors';
@@ -27,7 +28,7 @@ export async function listMyNotifications(
   userId: string,
   query: TNotificationListQuery,
 ): Promise<{ items: INotificationDto[]; meta: IPageMeta }> {
-  let unreadCount = 0;
+  const page = await listNotificationsPage(db, userId, query);
   const { items, meta } = await paginate(
     {
       page: query.page,
@@ -36,13 +37,9 @@ export async function listMyNotifications(
       sortOrder: query.sortOrder,
       appliedFilters: { unreadOnly: query.unreadOnly },
     },
-    async () => {
-      const page = await listNotificationsPage(db, userId, query);
-      unreadCount = page.unreadCount;
-      return { items: page.rows.map(toNotificationDto), total: page.total };
-    },
+    async () => ({ items: page.rows.map(toNotificationDto), total: page.total }),
   );
-  return { items, meta: { ...meta, unreadCount } };
+  return { items, meta: { ...meta, unreadCount: page.unreadCount } };
 }
 
 // ---- NTF-02 ---------------------------------------------------------------------------------
@@ -96,6 +93,16 @@ export function registerDevice(audit: IAuditContext, input: TDeviceRegister): Pr
     }
     const device = await upsertDevice(tx, audit.actorId, input, new Date());
     const isReassigned = existing !== null && existing.userId !== audit.actorId;
+    if (isReassigned) {
+      // A push token moving between accounts is rare (shared or resold device) and security
+      // relevant: leave a trace beyond the audit row. Never log the token itself.
+      logger.warn('Push token reassigned to another user', {
+        deviceId: device.id,
+        fromUserId: existing.userId,
+        toUserId: audit.actorId,
+        requestId: audit.requestId,
+      });
+    }
     // Audit rows never carry the push token, only the device id and platform.
     await recordAudit(tx, audit, {
       action: isReassigned ? DeviceAuditAction.Reassigned : DeviceAuditAction.Registered,

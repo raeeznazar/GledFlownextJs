@@ -23,7 +23,7 @@ import { exportReport, reportFilename } from './export.service';
 import { sampleReport } from './fixtures';
 import type { TReportExportQuery } from './schemas';
 
-const actor = { userId: 'u1', timeZone: 'Asia/Kolkata' };
+const actor = { userId: 'u1', timeZone: 'Asia/Kolkata', permissions: [] as string[] };
 const context: IAuditContext = {
   actorId: 'u1',
   requestId: 'req_1',

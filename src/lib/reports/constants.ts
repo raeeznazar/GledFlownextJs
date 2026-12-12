@@ -39,8 +39,8 @@ export const AUTO_MONTH_MAX_MONTHS = 18;
 export const REPORT_CATEGORY_LIMIT = 100;
 export const REPORT_TOP_ITEMS_LIMIT = 10;
 export const REPORT_LARGEST_EXPENSES_LIMIT = 10;
-/** Subcategory breakdown needs one ANL-03 call per category; only the top categories are expanded. */
-export const REPORT_SUBCATEGORY_CATEGORIES = 20;
+/** Subcategory table: one grouped query, biggest categories first, capped at this many rows. */
+export const REPORT_SUBCATEGORY_ROWS = 200;
 /** Profitability item table: at most this many items (ANL-04 pages of 100), by net revenue. */
 export const REPORT_ITEM_TABLE_MAX = 500;
 
@@ -52,4 +52,5 @@ export const ReportErrorCode = {
   ReportTypeNotFound: 'REPORT_TYPE_NOT_FOUND',
   DateRangeTooLarge: 'DATE_RANGE_TOO_LARGE',
   CostDataUnavailable: 'COST_DATA_UNAVAILABLE',
+  RateLimited: 'RATE_LIMITED',
 } as const;

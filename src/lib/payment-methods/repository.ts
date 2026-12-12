@@ -1,5 +1,7 @@
 import { and, or } from '@prisma/orm-postgres/orm-client';
 
+import type { Models } from '@/prisma/contract';
+
 import { StatusFilter } from '../common/constants';
 import {
   asFieldProxy,
@@ -13,13 +15,16 @@ import { DEFAULT_LIST_STATUSES } from '../transactions/constants';
 import { CONFLICT_PROBE_LIMIT } from './constants';
 import type { TPaymentMethodListQuery } from './schemas';
 
-export type TPaymentMethodRow = NonNullable<Awaited<ReturnType<typeof findPaymentMethod>>>;
+export type TPaymentMethodRow = Omit<
+  Models.public_PaymentMethod,
+  'dayClosingTotals' | 'transactions'
+>;
 
-export const findPaymentMethod = (host: TOrmHost, id: string) =>
+export const findPaymentMethod = (host: TOrmHost, id: string): Promise<TPaymentMethodRow | null> =>
   host.orm.public.PaymentMethod.where({ id }).first();
 
 /** Row lock for a read-modify-write; concurrent updates of one method queue up. */
-export const lockPaymentMethod = (host: TOrmHost, id: string) =>
+export const lockPaymentMethod = (host: TOrmHost, id: string): Promise<TPaymentMethodRow | null> =>
   host.orm.public.PaymentMethod.where({ id }).forNoKeyUpdate().first();
 
 /** Case-insensitive name probe (the unique index is on lower(name)). */

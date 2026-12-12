@@ -14,11 +14,6 @@ export interface IStaffOption {
   readonly name: string;
 }
 
-export interface ILookupCategories {
-  readonly income: readonly ILookupCategory[];
-  readonly expense: readonly ILookupCategory[];
-}
-
 /** Content of GET /lookups, without the version hash that is derived from it. */
 export interface ILookupPayload {
   readonly transactionTypes: readonly TTransactionType[];
@@ -28,7 +23,7 @@ export interface ILookupPayload {
   readonly compareOptions: readonly TCompareBy[];
   readonly granularities: readonly TGranularity[];
   readonly paymentMethods: readonly IPaymentMethodOption[];
-  readonly categories: ILookupCategories;
+  readonly categories: readonly ILookupCategory[];
   /** Present only for callers holding `user:manage`; omitted (never empty) otherwise. */
   readonly staff?: readonly IStaffOption[];
 }

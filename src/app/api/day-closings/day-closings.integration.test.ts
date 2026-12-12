@@ -112,7 +112,7 @@ SUITE('Day closing (DAY-01/02/03)', () => {
     const orm = db.orm.public;
     await makeUser('admin', ['transaction:view_all', 'day_closing:view', 'day_closing:manage']);
     await makeUser('viewer', ['transaction:view_all', 'day_closing:view']);
-    await makeUser('writer', ['transaction:view_all', 'transaction:create', 'transaction:cancel']);
+    await makeUser('writer', ['transaction:view_all', 'transaction:create', 'transaction:cancel_all']);
     await makeUser('nobody', ['item:view']);
     await clearAll();
     // The cash method is found by name, so reuse the business's "Cash" when it exists.
@@ -254,7 +254,7 @@ SUITE('Day closing (DAY-01/02/03)', () => {
       const existing = await income('10.00', at(LOCKED, 10), upi);
       const closed = await close({ closingDate: LOCKED, actualCash: '0.00' });
       expect(closed.status).toBe(201);
-      const category = await db.orm.public.Category.create({ name: `Lock ${tag}`, kind: 'income', sortOrder: 1 } as never);
+      const category = await db.orm.public.Category.create({ name: `Lock ${tag}`, sortOrder: 1 } as never);
       try {
         const body = { type: 'income', categoryId: category.id, quantity: '1', unitPrice: '5.00', paymentMethodId: upi, occurredAt: at(LOCKED, 12).toISOString() };
         const headers = { authorization: `Bearer ${tokens['writer']}`, 'content-type': 'application/json', 'idempotency-key': randomUUID() };

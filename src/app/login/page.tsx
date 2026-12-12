@@ -53,6 +53,8 @@ export default function LoginPage() {
       });
       login(data.data);
       show({ tone: "success", title: `Welcome back, ${data.data.me.user.name.split(" ")[0]}` });
+      // window.location.search (not useSearchParams) avoids a Suspense boundary for one read
+      // that only happens inside this submit handler.
       router.push(safeNextPath(new URLSearchParams(window.location.search).get("next")));
     } catch (error) {
       show({
@@ -66,9 +68,9 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen w-full bg-surface-0">
+    <div className="flex min-h-screen w-full bg-background">
       {/* Form panel */}
-      <div className="flex min-h-screen w-full flex-1 justify-center px-6 py-8 sm:px-12">
+      <div className="flex min-h-screen w-full flex-1 justify-center px-6 py-8 sm:px-12 lg:px-16">
         <div className="flex w-full max-w-[400px] flex-col">
           <main className="flex flex-1 items-center py-10">
             <form
@@ -83,18 +85,14 @@ export default function LoginPage() {
                   width={1600}
                   height={630}
                   priority
-<<<<<<< Updated upstream
-                  className="h-18 w-auto self-start dark:rounded-md dark:bg-white dark:px-2"
-=======
-                  className="h-12 w-auto self-start dark:rounded-md dark:bg-white dark:px-2"
->>>>>>> Stashed changes
+                  className="h-14 w-auto self-start dark:rounded-md dark:bg-white dark:px-2"
                 />
                 <div className="flex flex-col gap-2">
-                  <h1 className="text-[32px] font-semibold leading-10 tracking-tight text-ink">
+                  <h1 className="text-[34px] font-semibold leading-[42px] tracking-[-0.03em] text-ink">
                     Welcome back
                   </h1>
-                  <p className="text-body text-ink-muted">
-                    Sign in to GledFlow to manage transactions, customers and reports.
+                  <p className="max-w-[34ch] text-body text-ink-muted">
+                    Sign in to Gled Flow to manage transactions, customers and reports.
                   </p>
                 </div>
               </div>
@@ -107,7 +105,7 @@ export default function LoginPage() {
                     type="text"
                     autoComplete="username"
                     placeholder="you@yourbusiness.com or username"
-                    className="h-12 rounded-xl bg-surface-100/60 px-4"
+                    className="h-12 rounded-[var(--radius-md)] bg-surface-0 px-4"
                     error={errors.identifier?.message}
                     {...register("identifier")}
                   />
@@ -120,7 +118,7 @@ export default function LoginPage() {
                     type={showPassword ? "text" : "password"}
                     autoComplete="current-password"
                     placeholder="Enter your password"
-                    className="h-12 rounded-xl bg-surface-100/60 px-4"
+                    className="h-12 rounded-[var(--radius-md)] bg-surface-0 px-4"
                     error={errors.password?.message}
                     rightIcon={
                       <button
@@ -144,12 +142,12 @@ export default function LoginPage() {
                   type="submit"
                   size="lg"
                   loading={submitting}
-                  className="h-12 w-full justify-center rounded-xl text-[15px] shadow-sm transition-[transform,box-shadow] duration-150 hover:-translate-y-px hover:shadow-md active:translate-y-0 active:scale-[0.99] active:shadow-sm"
+                  className="h-12 w-full justify-center rounded-[var(--radius-md)] text-[15px]"
                 >
                   Sign in
                 </Button>
 
-                <p className="text-center text-body-sm text-ink-muted">
+                <p className="text-body-sm text-ink-muted">
                   {"Don't have an account? "}
                   <span className="font-semibold text-ink">Contact your admin</span>
                 </p>
@@ -157,8 +155,7 @@ export default function LoginPage() {
             </form>
           </main>
 
-          <footer className="text-caption text-ink-faint">
-            GledFlow Software by Sthiratha</footer>
+          <footer className="text-caption text-ink-muted">Gled Flow Software by Sthiratha</footer>
         </div>
       </div>
 

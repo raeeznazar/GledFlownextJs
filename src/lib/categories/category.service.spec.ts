@@ -2,12 +2,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({
   lockCategory: vi.fn(),
-  isCategoryReferenced: vi.fn(),
   findCategoryNameConflict: vi.fn(),
   listSubcategories: vi.fn(),
   nextCategorySortOrder: vi.fn(),
   update: vi.fn(),
+  remove: vi.fn(),
+  countRefs: vi.fn(),
+  deleteSubs: vi.fn(),
   create: vi.fn(),
+  createSub: vi.fn(),
   recordAudit: vi.fn(),
   invalidate: vi.fn(),
 }));
@@ -16,7 +19,8 @@ vi.mock('@/prisma/db', () => {
   const tx = {
     orm: {
       public: {
-        Category: { where: () => ({ update: h.update }), create: h.create },
+        Category: { where: () => ({ update: h.update, delete: h.remove }), create: h.create },
+        Subcategory: { create: h.createSub },
       },
     },
   };
@@ -26,7 +30,9 @@ vi.mock('./repository', () => ({
   findCategory: vi.fn(),
   findCategoryNameConflict: h.findCategoryNameConflict,
   getCategoryUsage: vi.fn(),
-  isCategoryReferenced: h.isCategoryReferenced,
+  countCategoryReferences: h.countRefs,
+  countReferencesBySubcategory: vi.fn(),
+  deleteSubcategoriesOf: h.deleteSubs,
   listCategories: vi.fn(),
   listSubcategories: h.listSubcategories,
   listSubcategoriesFor: vi.fn(),
@@ -39,6 +45,7 @@ vi.mock('./audit', () => ({ recordCategoryAudit: h.recordAudit }));
 import {
   createCategory,
   deactivateCategory,
+  deleteCategory,
   reactivateCategory,
   updateCategory,
 } from './category.service';
@@ -47,7 +54,6 @@ const audit = { actorId: 'u1', requestId: 'r', ip: null, platform: null, userAge
 const category = (over: Record<string, unknown> = {}): Record<string, unknown> => ({
   id: 'c1',
   name: 'Sales',
-  kind: 'income',
   sortOrder: 1,
   status: 'active',
   createdAt: new Date('2026-01-01T00:00:00Z'),
@@ -59,15 +65,15 @@ beforeEach(() => {
   vi.resetAllMocks();
   h.lockCategory.mockResolvedValue(category());
   h.findCategoryNameConflict.mockResolvedValue(null);
-  h.isCategoryReferenced.mockResolvedValue(false);
   h.listSubcategories.mockResolvedValue([]);
+  h.countRefs.mockResolvedValue({ transactionCount: 0, itemCount: 0 });
   h.update.mockImplementation(() => Promise.resolve(category({ name: 'Renamed' })));
 });
 
 describe('category key rules', () => {
-  it('create: duplicate name within the kind is 409 CATEGORY_NAME_TAKEN', async () => {
+  it('create: duplicate name is 409 CATEGORY_NAME_TAKEN', async () => {
     h.findCategoryNameConflict.mockResolvedValue(category({ id: 'other' }));
-    await expect(createCategory(audit, { name: 'Sales', kind: 'income' })).rejects.toMatchObject({
+    await expect(createCategory(audit, { name: 'Sales', subcategories: [] })).rejects.toMatchObject({
       status: 409,
       code: 'CATEGORY_NAME_TAKEN',
     });
@@ -77,22 +83,44 @@ describe('category key rules', () => {
   it('create: assigns the next sort order and invalidates lookups after commit', async () => {
     h.nextCategorySortOrder.mockResolvedValue(4);
     h.create.mockResolvedValue(category({ sortOrder: 4 }));
-    await createCategory(audit, { name: 'New', kind: 'income' });
+    await createCategory(audit, { name: 'New', subcategories: [] });
     expect(h.create.mock.calls[0]?.[0]).toMatchObject({ sortOrder: 4, status: 'active' });
     expect(h.invalidate).toHaveBeenCalledOnce();
   });
 
-  it('update: changing kind of a referenced category is locked (409)', async () => {
-    h.isCategoryReferenced.mockResolvedValue(true);
-    await expect(updateCategory(audit, 'c1', { kind: 'expense' })).rejects.toMatchObject({
-      code: 'CATEGORY_KIND_LOCKED',
+  it('create: creates the subcategories under the new category in the given order', async () => {
+    h.nextCategorySortOrder.mockResolvedValue(1);
+    h.create.mockResolvedValue(category({ name: 'Printing' }));
+    h.createSub.mockImplementation((row: { name: string; sortOrder: number }) =>
+      Promise.resolve({ id: `s-${row.sortOrder}`, categoryId: 'c1', status: 'active', ...row,
+        createdAt: new Date(), updatedAt: new Date() }),
+    );
+    const created = await createCategory(audit, {
+      name: 'Printing',
+      subcategories: ['Colour print', 'B&W print'],
     });
-    expect(h.lockCategory).toHaveBeenCalledWith(expect.anything(), 'c1', true);
+    expect(h.createSub.mock.calls.map(call => call[0])).toEqual([
+      expect.objectContaining({ categoryId: 'c1', name: 'Colour print', sortOrder: 1 }),
+      expect.objectContaining({ categoryId: 'c1', name: 'B&W print', sortOrder: 2 }),
+    ]);
+    expect(created.subcategories?.map(sub => sub.name)).toEqual(['Colour print', 'B&W print']);
+    expect(h.recordAudit.mock.calls.map(call => call[2].action)).toEqual([
+      'category.created',
+      'subcategory.created',
+      'subcategory.created',
+    ]);
   });
 
-  it('update: unchanged kind skips the reference check; rename checks the name', async () => {
-    await updateCategory(audit, 'c1', { kind: 'income', sortOrder: 2 });
-    expect(h.isCategoryReferenced).not.toHaveBeenCalled();
+  it('create: a taken name creates no subcategory', async () => {
+    h.findCategoryNameConflict.mockResolvedValue(category({ id: 'other' }));
+    await expect(
+      createCategory(audit, { name: 'Sales', subcategories: ['Colour print'] }),
+    ).rejects.toMatchObject({ code: 'CATEGORY_NAME_TAKEN' });
+    expect(h.createSub).not.toHaveBeenCalled();
+  });
+
+  it('update: a sort-order change skips the name check; a rename checks the name', async () => {
+    await updateCategory(audit, 'c1', { sortOrder: 2 });
     expect(h.findCategoryNameConflict).not.toHaveBeenCalled();
     h.findCategoryNameConflict.mockResolvedValue(category({ id: 'other' }));
     await expect(updateCategory(audit, 'c1', { name: 'Other' })).rejects.toMatchObject({
@@ -100,18 +128,13 @@ describe('category key rules', () => {
     });
   });
 
-  it('update: kind change checks the name in the target kind and audits each change', async () => {
-    h.update.mockResolvedValue(category({ kind: 'expense', name: 'Renamed' }));
-    await updateCategory(audit, 'c1', { kind: 'expense', name: 'Renamed' });
-    expect(h.findCategoryNameConflict).toHaveBeenCalledWith(
-      expect.anything(),
-      'expense',
-      'Renamed',
-      'c1',
-    );
+  it('update: audits a rename and a reorder separately', async () => {
+    h.update.mockResolvedValue(category({ name: 'Renamed', sortOrder: 5 }));
+    await updateCategory(audit, 'c1', { name: 'Renamed', sortOrder: 5 });
+    expect(h.findCategoryNameConflict).toHaveBeenCalledWith(expect.anything(), 'Renamed', 'c1');
     expect(h.recordAudit.mock.calls.map(call => call[2].action)).toEqual([
       'category.renamed',
-      'category.kind_changed',
+      'category.reordered',
     ]);
   });
 
@@ -141,12 +164,53 @@ describe('category key rules', () => {
     h.create.mockRejectedValue(
       Object.assign(new Error('duplicate key'), {
         code: '23505',
-        constraint: 'categories_kind_name_lower_unique',
+        constraint: 'categories_name_lower_unique',
       }),
     );
     h.nextCategorySortOrder.mockResolvedValue(1);
-    await expect(createCategory(audit, { name: 'Sales', kind: 'income' })).rejects.toMatchObject({
+    await expect(createCategory(audit, { name: 'Sales', subcategories: [] })).rejects.toMatchObject({
       code: 'CATEGORY_NAME_TAKEN',
     });
+  });
+});
+
+describe('deleteCategory', () => {
+  it('deletes an unreferenced category with its subcategories and audits it', async () => {
+    h.listSubcategories.mockResolvedValue([{ id: 's1', name: 'Colour print' }]);
+    const result = await deleteCategory(audit, 'c1');
+    expect(result).toEqual({ id: 'c1', name: 'Sales', deletedSubcategoryCount: 1 });
+    expect(h.deleteSubs).toHaveBeenCalledWith(expect.anything(), 'c1');
+    expect(h.remove).toHaveBeenCalledOnce();
+    expect(h.recordAudit.mock.calls[0]?.[2]).toMatchObject({
+      action: 'category.deleted',
+      metadata: { deletedSubcategories: ['Colour print'] },
+    });
+    expect(h.invalidate).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ['transactions', { transactionCount: 2, itemCount: 0 }],
+    ['items', { transactionCount: 0, itemCount: 3 }],
+  ])('refuses with 409 CATEGORY_IN_USE when %s reference it', async (_name, counts) => {
+    h.countRefs.mockResolvedValue(counts);
+    await expect(deleteCategory(audit, 'c1')).rejects.toMatchObject({
+      status: 409,
+      code: 'CATEGORY_IN_USE',
+    });
+    expect(h.deleteSubs).not.toHaveBeenCalled();
+    expect(h.remove).not.toHaveBeenCalled();
+    expect(h.invalidate).not.toHaveBeenCalled();
+  });
+
+  it('is 404 for a missing category', async () => {
+    h.lockCategory.mockResolvedValue(null);
+    await expect(deleteCategory(audit, 'c1')).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('maps a foreign-key refusal after the check to the same 409', async () => {
+    h.remove.mockRejectedValue(
+      Object.assign(new Error('violates foreign key constraint'), { code: '23503' }),
+    );
+    await expect(deleteCategory(audit, 'c1')).rejects.toMatchObject({ code: 'CATEGORY_IN_USE' });
   });
 });

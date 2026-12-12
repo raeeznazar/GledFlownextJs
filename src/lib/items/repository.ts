@@ -33,6 +33,14 @@ export const findItemDetail = (host: TOrmHost, id: string): Promise<TItemDetailR
   itemQuery(host).where({ id }).first();
 
 /** Row lock for mutations; relations are re-read after the update. */
+/** How many transactions reference the item (they keep it alive: deleting it is refused). */
+export const countItemTransactions = async (host: TOrmHost, itemId: string): Promise<number> => {
+  const { total } = await host.orm.public.Transaction.where({ itemId }).aggregate(aggregate => ({
+    total: aggregate.count(),
+  }));
+  return total;
+};
+
 export const lockItem = (host: TOrmHost, id: string): Promise<TItemRow | null> =>
   host.orm.public.Item.where({ id }).forNoKeyUpdate().first();
 

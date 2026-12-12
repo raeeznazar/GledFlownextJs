@@ -90,7 +90,7 @@ export const incomeCreateSchema = z.strictObject({
 export const expenseCreateSchema = z.strictObject({
   type: z.literal(TransactionType.Expense),
   occurredAt: occurredAtField.optional(),
-  categoryId: uuidField,
+  categoryId: uuidField.nullish(),
   subcategoryId: uuidField.nullish(),
   payeeName: z.string().trim().max(MAX_PAYEE_LENGTH).nullish(),
   amount: decimalString({ kind: 'money', positive: true, label: 'an amount' }),
@@ -115,7 +115,7 @@ export const editSchema = z.strictObject({
   version: versionField,
   editReason: z.string().max(MAX_REASON_LENGTH).nullish(),
   occurredAt: occurredAtField.optional(),
-  categoryId: uuidField.optional(),
+  categoryId: uuidField.nullable().optional(),
   subcategoryId: uuidField.nullable().optional(),
   itemId: uuidField.nullable().optional(),
   customerId: uuidField.nullable().optional(),

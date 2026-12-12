@@ -50,8 +50,8 @@ export function LoginSlider(): React.JSX.Element {
     <div
       role="region"
       aria-roledescription="carousel"
-      aria-label="What GledFlow does for your print business"
-      className="relative size-full overflow-hidden rounded-3xl bg-brand-ink-panel"
+      aria-label="What Gled Flow does for your print business"
+      className="relative size-full overflow-hidden rounded-[28px] bg-brand-ink-panel"
     >
       {SLIDES.map((slide, index) => (
         <Image
@@ -60,7 +60,6 @@ export function LoginSlider(): React.JSX.Element {
           alt={slide.alt}
           fill
           sizes="(min-width: 1024px) 48vw, 0px"
-          priority={index === 0}
           aria-hidden={index !== activeIndex}
           className={cn(
             "object-cover transition-opacity duration-700 ease-out",
@@ -71,16 +70,16 @@ export function LoginSlider(): React.JSX.Element {
 
       <div
         aria-hidden
-        className="pointer-events-none absolute inset-0 bg-gradient-to-t from-brand-ink-panel via-brand-ink-panel/30 to-transparent"
+        className="pointer-events-none absolute inset-0 bg-gradient-to-t from-brand-ink-panel/95 via-brand-ink-panel/25 to-transparent"
       />
 
-      <span className="absolute left-8 top-8 inline-flex items-center gap-2 rounded-full bg-white/15 px-4 py-2 text-body-sm font-semibold text-white backdrop-blur-md">
+      <span className="absolute left-8 top-8 inline-flex items-center gap-2 rounded-full bg-white/12 px-3.5 py-1.5 text-body-sm font-medium text-white ring-1 ring-white/20 backdrop-blur-md">
         <span className="size-2 rounded-full bg-accent-red" aria-hidden />
-        GledFlow
+        Gled Flow
       </span>
 
       <div className="absolute inset-x-0 bottom-0 flex flex-col gap-6 p-10">
-        <h2 className="max-w-lg text-[28px] font-bold leading-9 tracking-tight text-white">
+        <h2 className="max-w-lg text-[32px] font-semibold leading-10 tracking-[-0.03em] text-white">
           {HEADLINE}
         </h2>
         <div className="flex items-center gap-4">

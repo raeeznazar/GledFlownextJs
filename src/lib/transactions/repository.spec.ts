@@ -39,28 +39,46 @@ const proxy = (): object =>
     },
   );
 
-const base: ITransactionFilter = { scopeUserId: null, statuses: ['completed'] };
+const ALL_TYPES = [{ types: ['income', 'expense', 'refund'], ownerId: null }] as const;
+const base: ITransactionFilter = { access: ALL_TYPES, statuses: ['completed'] };
 const where = (filter: ITransactionFilter): TNode[] =>
   (buildWhere(filter)(proxy()) as unknown as { and: TNode[] }).and;
 const has = (nodes: TNode[], match: TNode): boolean =>
   nodes.some(node => Object.entries(match).every(([key, value]) => node[key] === value));
 
 describe('buildWhere', () => {
-  it('always restricts by status and adds no scope or list conditions when absent', () => {
+  it('always restricts by status and the readable types, with no list conditions when absent', () => {
     const nodes = where(base);
-    expect(nodes).toHaveLength(1);
+    expect(nodes).toHaveLength(2);
     expect(nodes[0]).toMatchObject({ field: 'status', op: 'in', value: ['completed'] });
+    expect(nodes[1]).toMatchObject({ field: 'type', op: 'in', value: ['income', 'expense', 'refund'] });
   });
 
-  it('forces the scope user and composes list filters with AND', () => {
-    const nodes = where({ ...base, scopeUserId: 'u1', types: ['income'], categoryIds: ['c1'] });
-    expect(has(nodes, { field: 'recordedById', op: 'eq', value: 'u1' })).toBe(true);
-    expect(has(nodes, { field: 'type', op: 'in' })).toBe(true);
+  it('limits an own-scope slice to the caller and composes list filters with AND', () => {
+    const nodes = where({
+      ...base,
+      access: [{ types: ['income'], ownerId: 'u1' }],
+      types: ['income'],
+      categoryIds: ['c1'],
+    });
+    const slice = nodes.find(node => 'and' in node) as unknown as { and: TNode[] };
+    expect(has(slice.and, { field: 'recordedById', op: 'eq', value: 'u1' })).toBe(true);
     expect(has(nodes, { field: 'categoryId', op: 'in' })).toBe(true);
   });
 
+  it('ORs the slices when types are governed by different scopes', () => {
+    const nodes = where({
+      ...base,
+      access: [
+        { types: ['income', 'refund'], ownerId: null },
+        { types: ['expense'], ownerId: 'u1' },
+      ],
+    });
+    expect(nodes.some(node => 'or' in node)).toBe(true);
+  });
+
   it('skips empty lists', () => {
-    expect(where({ ...base, itemIds: [] })).toHaveLength(1);
+    expect(where({ ...base, itemIds: [] })).toHaveLength(2);
   });
 
   it('builds date bounds', () => {
@@ -115,7 +133,7 @@ describe('buildKeysetWhere', () => {
 
   it('is the plain filter when there is no cursor', () => {
     const nodes = (buildKeysetWhere(base, sort('desc'), null)(proxy()) as unknown as { and: TNode[] }).and;
-    expect(nodes).toHaveLength(1);
+    expect(nodes).toHaveLength(2);
   });
 
   it('descending: strictly before the cursor, ties broken by smaller id', () => {

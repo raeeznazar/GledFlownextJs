@@ -13,20 +13,31 @@ import {
   ItemRankBy,
   SummaryMetric,
   TrendMetric,
+  UNCATEGORISED_LABEL,
   type TGranularity,
+  type TSummaryMetric,
+  type TTrendMetric,
 } from '../analytics/constants';
-import { resolveAnalyticsRanges } from '../analytics/date-range';
+import { resolveAnalyticsRanges, type IResolvedAnalyticsRanges } from '../analytics/date-range';
+import type { IItemRowJson } from '../analytics/item-metrics';
+import { changePercent, marginOf, percentOf } from '../analytics/metrics';
+import { aggregateExpenseSubcategories, findLargestExpenses } from '../analytics/repository';
+import type {
+  IBreakdownJson,
+  ISummaryResult,
+  ITrendsResult,
+  TSummaryMetricValue,
+} from '../analytics/types';
 import { readAnalyticsConfig } from '../common/config';
-import { findLargestExpenses } from '../analytics/repository';
-import { marginOf } from '../analytics/metrics';
 import { toZonedIso } from '../transactions/date-range';
 import { formatMoney, toDecimal } from '../transactions/money';
 
+import { assertCanViewReport } from './access';
 import {
   REPORT_CATEGORY_LIMIT,
   REPORT_ITEM_TABLE_MAX,
   REPORT_LARGEST_EXPENSES_LIMIT,
-  REPORT_SUBCATEGORY_CATEGORIES,
+  REPORT_SUBCATEGORY_ROWS,
   REPORT_TITLES,
   REPORT_TOP_ITEMS_LIMIT,
   ReportErrorCode,
@@ -39,11 +50,9 @@ import type { IReportDocument, IReportSection, TCell } from './types';
 
 export interface IReportActor extends IAnalyticsActor {
   readonly userId: string;
+  /** Effective permissions; gate which report types the caller may build (see ./access). */
+  readonly permissions: readonly string[];
 }
-
-/** Analytics results are consumed field-by-field into report cells; shape is checked upstream. */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type TJson = Record<string, any>;
 
 /** The query handed to every analytics service: same range, comparison and clock as the report. */
 interface IAnalyticsArgs {
@@ -60,6 +69,7 @@ interface IBuildContext {
   readonly now: Date;
   readonly timeZone: string;
   readonly range: { fromInstant: Date; toInstant: Date };
+  readonly compareRange: IResolvedAnalyticsRanges['compareRange'];
 }
 
 interface IBuilt {
@@ -68,43 +78,38 @@ interface IBuilt {
 }
 
 const ZERO_MONEY = formatMoney(toDecimal('0'));
+const NO_SUBCATEGORY_LABEL = 'No subcategory';
 
 /** `[Category, Amount, Share %, Change %]` rows of an ANL-03 result, plus an "Other" remainder. */
-function breakdownRows(data: TJson, withCount = false): TCell[][] {
-  const rows: TCell[][] = (data['rows'] as TJson[]).map(row =>
+function breakdownRows(data: IBreakdownJson, withCount = false): TCell[][] {
+  const rows: TCell[][] = data.rows.map(row =>
     withCount
-      ? [row['label'], row['value'], row['count'], row['sharePct']]
-      : [row['label'], row['value'], row['sharePct'], row['changePct']],
+      ? [row.label, row.value, row.count, row.sharePct]
+      : [row.label, row.value, row.sharePct, row.changePct],
   );
-  if (data['otherValue'] !== ZERO_MONEY) {
-    rows.push(
-      withCount
-        ? ['Other', data['otherValue'], null, null]
-        : ['Other', data['otherValue'], null, null],
-    );
+  if (data.otherValue !== ZERO_MONEY) {
+    rows.push(['Other', data.otherValue, null, null]);
   }
   return rows;
 }
 
-const bucketRows = (data: TJson, metrics: readonly string[]): TCell[][] =>
-  (data['buckets'] as TJson[]).map(bucket => [
-    bucket['start'],
-    ...metrics.map(m => bucket[m] as string),
-  ]);
+const bucketRows = (data: ITrendsResult, metrics: readonly TTrendMetric[]): TCell[][] =>
+  data.buckets.map(bucket => [bucket.start, ...metrics.map(metric => bucket[metric] ?? null)]);
 
-function itemRow(item: TJson): TCell[] {
-  return [
-    item['item'].name,
-    item['item'].itemType,
-    item['quantity'],
-    item['netRevenue'],
-    item['revenueSharePct'],
-    item['growthPct'],
-  ];
-}
+const itemRow = (item: IItemRowJson): TCell[] => [
+  item.item.name,
+  item.item.itemType,
+  item.quantity,
+  item.netRevenue,
+  item.revenueSharePct,
+  item.growthPct,
+];
 
-const pickMetrics = (summary: TJson, keys: readonly string[]): Record<string, unknown> =>
-  Object.fromEntries(keys.map(key => [key, summary['metrics'][key]]));
+const pickMetrics = (
+  summary: ISummaryResult,
+  keys: readonly TSummaryMetric[],
+): Record<string, TSummaryMetricValue | undefined> =>
+  Object.fromEntries(keys.map(key => [key, summary.metrics[key]]));
 
 // ---- Revenue --------------------------------------------------------------------------------
 
@@ -200,7 +205,7 @@ async function buildRevenue(ctx: IBuildContext): Promise<IBuilt> {
 async function buildExpense(ctx: IBuildContext): Promise<IBuilt> {
   const { actor, args, now } = ctx;
   const expense = { ...args, type: 'expense' } as const;
-  const [summary, byCategory, series, largest] = await Promise.all([
+  const [summary, byCategory, subcategories, series, largest] = await Promise.all([
     getSummary(
       actor,
       { ...args, metrics: [SummaryMetric.Expenses, SummaryMetric.AverageDailyExpense] },
@@ -211,6 +216,12 @@ async function buildExpense(ctx: IBuildContext): Promise<IBuilt> {
       { ...expense, dimension: BreakdownDimension.Category, limit: REPORT_CATEGORY_LIMIT },
       now,
     ),
+    // One grouped query (category x subcategory) instead of one ANL-03 call per category.
+    aggregateExpenseSubcategories(
+      db,
+      { current: ctx.range, previous: ctx.compareRange },
+      REPORT_SUBCATEGORY_ROWS,
+    ),
     getTrends(
       actor,
       { ...args, granularity: ctx.granularity, metrics: [TrendMetric.Expenses] },
@@ -218,44 +229,26 @@ async function buildExpense(ctx: IBuildContext): Promise<IBuilt> {
     ),
     findLargestExpenses(db, ctx.range, ctx.timeZone, REPORT_LARGEST_EXPENSES_LIMIT),
   ]);
-  // ANL-03 breaks one category into subcategories at a time: expand the biggest categories.
-  const expanded = (byCategory['rows'] as TJson[])
-    .filter(row => row['key'] !== null)
-    .slice(0, REPORT_SUBCATEGORY_CATEGORIES);
-  const subResults = await Promise.all(
-    expanded.map(row =>
-      getBreakdown(
-        actor,
-        {
-          ...expense,
-          dimension: BreakdownDimension.Subcategory,
-          categoryId: row['key'],
-          limit: REPORT_CATEGORY_LIMIT,
-        },
-        now,
-      ),
-    ),
-  );
-  const subRows: TCell[][] = subResults.flatMap((result, index) =>
-    (result['rows'] as TJson[]).map(row => [
-      expanded[index]?.['label'] as string,
-      row['label'],
-      row['value'],
-      row['sharePct'],
-      row['changePct'],
-    ]),
-  );
-  const headline = summary as TJson;
-  const largestExpense = headline['largestExpense'] as TJson | null;
+  const subRows: TCell[][] = subcategories.map(row => {
+    const value = toDecimal(row.value);
+    return [
+      row.categoryName ?? UNCATEGORISED_LABEL,
+      row.subcategoryName ?? NO_SUBCATEGORY_LABEL,
+      formatMoney(value),
+      percentOf(value, toDecimal(row.categoryValue)),
+      ctx.compareRange ? changePercent(value, toDecimal(row.previous)) : null,
+    ];
+  });
+  const largestExpense = summary.largestExpense ?? null;
   return {
     summary: {
-      expenses: headline['metrics']['expenses'],
-      averageDailyExpense: headline['metrics']['averageDailyExpense'].value,
+      expenses: summary.metrics.expenses,
+      averageDailyExpense: summary.metrics.averageDailyExpense?.value ?? null,
       largestExpense: largestExpense
         ? {
-            amount: largestExpense['amount'],
-            category: largestExpense['category']?.name ?? null,
-            occurredOn: largestExpense['occurredOn'],
+            amount: largestExpense.amount,
+            category: largestExpense.category?.name ?? null,
+            occurredOn: largestExpense.occurredOn,
           }
         : null,
     },
@@ -298,37 +291,45 @@ async function buildExpense(ctx: IBuildContext): Promise<IBuilt> {
 
 const ITEM_PAGE = 100;
 
-async function itemProfitRows(ctx: IBuildContext): Promise<TCell[][]> {
+interface IItemTable {
+  readonly rows: TCell[][];
+  /** Items that exist beyond the cap (0 when the table is complete). */
+  readonly omitted: number;
+}
+
+async function itemProfitRows(ctx: IBuildContext): Promise<IItemTable> {
   const rows: TCell[][] = [];
+  let total = 0;
   for (let page = 1; rows.length < REPORT_ITEM_TABLE_MAX; page += 1) {
     const { items, meta } = await getItemRankings(
       ctx.actor,
       { ...ctx.args, rankBy: ItemRankBy.Revenue, sortOrder: 'desc', limit: ITEM_PAGE, page },
       ctx.now,
     );
-    for (const item of items as TJson[]) {
+    total = meta.total;
+    for (const item of items) {
       rows.push([
-        item['item'].name,
-        item['item'].itemType,
-        item['quantity'],
-        item['netRevenue'],
-        item['cost'],
-        item['profit'],
-        item['marginPct'],
+        item.item.name,
+        item.item.itemType,
+        item.quantity,
+        item.netRevenue,
+        item.cost,
+        item.profit,
+        item.marginPct,
       ]);
     }
     if (page >= meta.totalPages) {
       break;
     }
   }
-  return rows;
+  return { rows, omitted: Math.max(0, total - rows.length) };
 }
 
 async function buildProfitability(ctx: IBuildContext): Promise<IBuilt> {
   const { actor, args, now } = ctx;
   // [D-15] Item cost is only real when cost snapshots are approved; never estimated here.
   const costAvailable = readAnalyticsConfig().costEnabled;
-  const [summary, series, itemRows] = await Promise.all([
+  const [summary, series, itemTable] = await Promise.all([
     getSummary(
       actor,
       {
@@ -353,19 +354,32 @@ async function buildProfitability(ctx: IBuildContext): Promise<IBuilt> {
       },
       now,
     ),
-    costAvailable ? itemProfitRows(ctx) : Promise.resolve([] as TCell[][]),
+    costAvailable
+      ? itemProfitRows(ctx)
+      : Promise.resolve<IItemTable>({ rows: [], omitted: 0 }),
   ]);
-  const marginTrend: TCell[][] = (series['buckets'] as TJson[]).map(bucket => [
-    bucket['start'],
-    bucket['netRevenue'],
-    bucket['profit'],
-    marginOf(toDecimal(bucket['profit']), toDecimal(bucket['netRevenue'])),
+  const marginTrend: TCell[][] = series.buckets.map(bucket => [
+    bucket.start,
+    bucket.netRevenue ?? ZERO_MONEY,
+    bucket.profit ?? ZERO_MONEY,
+    marginOf(toDecimal(bucket.profit ?? '0'), toDecimal(bucket.netRevenue ?? '0')),
   ]);
   const itemSection: IReportSection = {
     key: 'itemProfitability',
     title: 'Profitability by product and service',
     columns: ['Item', 'Type', 'Quantity', 'Net revenue', 'Cost', 'Profit', 'Margin %'],
-    rows: itemRows,
+    rows: itemTable.rows,
+    ...(itemTable.omitted > 0
+      ? {
+          truncated: {
+            shown: itemTable.rows.length,
+            total: itemTable.rows.length + itemTable.omitted,
+            message: `Showing the top ${itemTable.rows.length} of ${
+              itemTable.rows.length + itemTable.omitted
+            } items by net revenue; the rest are not listed.`,
+          },
+        }
+      : {}),
     ...(costAvailable
       ? {}
       : {
@@ -393,7 +407,7 @@ async function buildProfitability(ctx: IBuildContext): Promise<IBuilt> {
         key: 'waterfall',
         title: 'Profitability waterfall',
         columns: ['Step', 'Amount'],
-        rows: (summary['waterfall'] as TJson[]).map(step => [step['step'], step['value']]),
+        rows: (summary.waterfall ?? []).map(step => [step.step, step.value]),
       },
       itemSection,
       {
@@ -423,6 +437,7 @@ export async function generateReport(
   query: TReportQuery,
   now: Date = new Date(),
 ): Promise<IReportDocument> {
+  assertCanViewReport(actor.permissions, reportType);
   assertRangeWithinLimit(query);
   const args: IAnalyticsArgs = {
     ...(query.datePreset ? { datePreset: query.datePreset } : {}),
@@ -442,6 +457,7 @@ export async function generateReport(
       now,
       timeZone: actor.timeZone,
       range: ranges.range,
+      compareRange: ranges.compareRange,
     }),
   ]);
   return {

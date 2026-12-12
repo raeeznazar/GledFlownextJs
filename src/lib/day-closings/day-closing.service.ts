@@ -13,6 +13,7 @@ import {
   type TRawHost,
 } from '../common/db-helpers';
 import { validationFailed } from '../common/errors';
+import { settingsMissing } from '../business/errors';
 import { paginate, type IPageMeta } from '../common/pagination';
 import {
   addDays,
@@ -31,10 +32,12 @@ import {
 } from './constants';
 import {
   dayAlreadyClosed,
+  dayClosingConflict,
   invalidDate,
   mapClosingUniqueViolation,
   varianceReasonRequired,
 } from './errors';
+import { lockBusinessDay } from './guard';
 import {
   sortMethods,
   sumExpected,
@@ -54,8 +57,6 @@ export interface IDayClosingActor {
   readonly timeZone: string;
 }
 
-const DEFAULT_CURRENCY = 'INR';
-
 const closingQuery = (host: TOrmHost) =>
   host.orm.public.DayClosing.include('closedBy', user => user.select('id', 'name')).include(
     'methodTotals',
@@ -63,7 +64,10 @@ const closingQuery = (host: TOrmHost) =>
 
 async function readCurrency(host: TOrmHost): Promise<string> {
   const settings = await host.orm.public.BusinessSettings.first();
-  return settings?.currency ?? DEFAULT_CURRENCY;
+  if (!settings) {
+    throw settingsMissing();
+  }
+  return settings.currency;
 }
 
 /** The business day as UTC instants, from the business timezone (never the server's). */
@@ -199,6 +203,9 @@ export async function closeDay(
   }
   try {
     return await db.transaction(async tx => {
+      // Exclusive day lock: waits for in-flight writes on this day (they hold it shared) and
+      // makes later writes see the closing; the unique index stays as the last line of defence.
+      await lockBusinessDay(tx, input.closingDate, 'exclusive');
       if (await tx.orm.public.DayClosing.where({ closingDate: input.closingDate }).first()) {
         throw dayAlreadyClosed(input.closingDate);
       }
@@ -223,14 +230,15 @@ export async function closeDay(
         closedById: actor.userId,
         closedAt: now,
       });
-      // Statements on one transaction connection run sequentially.
-      for (const method of methods) {
-        await tx.orm.public.DayClosingPaymentMethodTotal.create({
-          dayClosingId: closing.id,
-          paymentMethodId: method.paymentMethodId,
-          paymentMethodName: method.paymentMethod,
-          expectedAmount: formatMoney(method.expectedAmount),
-        });
+      if (methods.length > 0) {
+        await tx.orm.public.DayClosingPaymentMethodTotal.createAndCount(
+          methods.map(method => ({
+            dayClosingId: closing.id,
+            paymentMethodId: method.paymentMethodId,
+            paymentMethodName: method.paymentMethod,
+            expectedAmount: formatMoney(method.expectedAmount),
+          })),
+        );
       }
       await recordAudit(tx, audit, {
         action: DayClosingAuditAction.Closed,
@@ -249,7 +257,10 @@ export async function closeDay(
       });
 
       const saved = await closingQuery(tx).where({ id: closing.id }).first();
-      return toClosedJson(saved as NonNullable<typeof saved>, await readCurrency(tx));
+      if (!saved) {
+        throw dayClosingConflict();
+      }
+      return toClosedJson(saved, await readCurrency(tx));
     });
   } catch (error: unknown) {
     throw mapClosingUniqueViolation(error);

@@ -33,6 +33,9 @@ export function renderCsv(report: IReportDocument): string {
       out.push(line([section.unavailable.message]));
     }
     for (const row of section.rows) out.push(line(row));
+    if (section.truncated) {
+      out.push(line([section.truncated.message]));
+    }
   }
   return out.join('');
 }

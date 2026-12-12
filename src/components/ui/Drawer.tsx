@@ -33,7 +33,7 @@ export function Drawer({ open, onClose, title, children, footer, width = 450 }: 
   return createPortal(
     <div className="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true">
       <div
-        className="absolute inset-0 bg-slate-950/50 backdrop-blur-[2px]"
+        className="absolute inset-0 bg-[#0b0c0f]/45 backdrop-blur-sm"
         onClick={onClose}
         aria-hidden
       />
@@ -50,7 +50,10 @@ export function Drawer({ open, onClose, title, children, footer, width = 450 }: 
               type="button"
               onClick={onClose}
               aria-label="Close"
-              className="flex size-8 items-center justify-center rounded-full text-ink-faint transition-colors hover:bg-surface-100 hover:text-ink"
+              className={cn(
+                "flex size-8 items-center justify-center rounded-full text-ink-faint",
+                "transition-colors hover:bg-surface-100 hover:text-ink"
+              )}
             >
               <X className="size-4" />
             </button>

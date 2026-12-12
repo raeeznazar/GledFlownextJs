@@ -9,7 +9,8 @@ import { dayClosingCreateSchema, dayClosingListQuerySchema } from '@/lib/day-clo
 // DAY-01 — Past closings (stored snapshots, newest closing date first by default).
 export function GET(req: NextRequest): Promise<NextResponse> {
   return handleRoute(req, [DayClosingPermission.View], async ({ requestId }) => {
-    const { items, meta } = await listClosings(parseQuery(dayClosingListQuerySchema, req.nextUrl.searchParams));
+    const query = parseQuery(dayClosingListQuerySchema, req.nextUrl.searchParams);
+    const { items, meta } = await listClosings(query);
     return success(items, requestId, { meta });
   });
 }

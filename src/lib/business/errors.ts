@@ -12,3 +12,11 @@ export const settingsMissing = (): ApiError =>
 
 export const alreadySetup = (): ApiError =>
   new ApiError(409, BusinessErrorCode.AlreadySetup, 'The business has already been set up.');
+
+/** Closed business days were cut in the old timezone; moving it would re-date their snapshots. */
+export const timezoneLocked = (): ApiError =>
+  new ApiError(
+    409,
+    BusinessErrorCode.TimezoneLocked,
+    'The timezone cannot be changed once a business day has been closed.',
+  );
