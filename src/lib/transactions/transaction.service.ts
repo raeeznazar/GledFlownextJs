@@ -260,7 +260,6 @@ async function createIncome(
       customerId: input.customerId ?? null,
       paymentMethodId: input.paymentMethodId,
     },
-    TransactionType.Income,
     CHECK_ALL_ACTIVE,
   );
 
@@ -326,7 +325,6 @@ async function createExpense(
       customerId: null,
       paymentMethodId: input.paymentMethodId,
     },
-    TransactionType.Expense,
     CHECK_ALL_ACTIVE,
   );
 
@@ -676,7 +674,6 @@ async function planIncomeEdit(tx: TTx, row: TLockedRow, input: TEditInput): Prom
       customerId: next.customerId,
       paymentMethodId: next.paymentMethodId,
     },
-    TransactionType.Income,
     activeChecksFor(changed),
   );
 
@@ -770,7 +767,6 @@ async function planExpenseEdit(tx: TTx, row: TLockedRow, input: TEditInput): Pro
       customerId: null,
       paymentMethodId: next.paymentMethodId,
     },
-    TransactionType.Expense,
     activeChecksFor(changed),
   );
   const amount = formatMoney(next.amount);

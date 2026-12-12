@@ -1,6 +1,5 @@
 import { db } from '@/prisma/db';
 
-import { CategoryKind } from '../categories/constants';
 import { categoryInactive, categoryNotFound, subcategoryNotFound } from '../categories/errors';
 import type { TCategoryRow, TSubcategoryRow } from '../categories/repository';
 import type { IAuditContext, IFieldChange } from '../common/audit.service';
@@ -14,7 +13,6 @@ import { formatMoney } from '../transactions/money';
 
 import { ITEM_AUDIT_ENTITY, ItemAuditAction, ItemErrorCode } from './constants';
 import {
-  categoryKindMismatch,
   itemInactive,
   itemNameTaken,
   itemNotFound,
@@ -62,17 +60,14 @@ async function recordItemAudit(
   });
 }
 
-/** Locks the category and checks: exists (404), active (409), income (422). */
-async function requireIncomeCategory(host: TOrmHost, categoryId: string): Promise<TCategoryRow> {
+/** Locks the category and checks: exists (404), active (409). */
+async function requireActiveCategory(host: TOrmHost, categoryId: string): Promise<TCategoryRow> {
   const category = await findCategoryForUpdate(host, categoryId);
   if (!category) {
     throw categoryNotFound();
   }
   if (category.status !== EntityStatus.Active) {
     throw categoryInactive();
-  }
-  if (category.kind !== CategoryKind.Income) {
-    throw categoryKindMismatch();
   }
   return category;
 }
@@ -158,7 +153,7 @@ export function createItem(audit: IAuditContext, input: TItemCreate): Promise<II
       if (await findItemNameConflict(tx, input.name)) {
         throw itemNameTaken();
       }
-      const category = await requireIncomeCategory(tx, input.categoryId);
+      const category = await requireActiveCategory(tx, input.categoryId);
       const subcategoryId = input.subcategoryId ?? null;
       if (subcategoryId) {
         await requireSubcategoryOf(tx, subcategoryId, category.id);
@@ -212,7 +207,7 @@ function updateItemCommitted(
       // Revalidated only when it actually changes: an unchanged category that was deactivated
       // later must not block edits of other fields.
       if (categoryChanges) {
-        await requireIncomeCategory(tx, categoryId);
+        await requireActiveCategory(tx, categoryId);
       }
 
       let subcategoryId = current.subcategoryId;
@@ -298,7 +293,7 @@ export function reactivateItem(audit: IAuditContext, itemId: string): Promise<II
       if (current.status === EntityStatus.Active) {
         throw new ApiError(409, ItemErrorCode.ItemAlreadyActive, 'The item is already active.');
       }
-      await requireIncomeCategory(tx, current.categoryId);
+      await requireActiveCategory(tx, current.categoryId);
       if (current.subcategoryId) {
         await requireSubcategoryOf(tx, current.subcategoryId, current.categoryId);
       }

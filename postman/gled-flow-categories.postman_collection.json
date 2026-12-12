@@ -2,7 +2,7 @@
   "info": {
     "name": "Gled Flow - Categories & Subcategories (CAT-01..06, SUB-01..04, LKP)",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "Run top-to-bottom against a TEST database seeded with `npm run seed` and `npx tsx src/prisma/seed-txn-fixtures.ts --with-users` (provides txn.admin / txn.staff). Requests share ids through collection variables. Concurrency (duplicate-create races), kind-lock on referenced categories, usage counts and audit rows are covered by `npm run test:integration`."
+    "description": "Run top-to-bottom against a TEST database seeded with `npm run seed` and `npx tsx src/prisma/seed-txn-fixtures.ts --with-users` (provides txn.admin / txn.staff). Requests share ids through collection variables. Concurrency (duplicate-create races), usage counts and audit rows are covered by `npm run test:integration`."
   },
   "item": [
     {
@@ -81,7 +81,7 @@
       "name": "CAT-02 Create category",
       "item": [
         {
-          "name": "Create income category",
+          "name": "Create category",
           "event": [
             {
               "listen": "test",
@@ -111,12 +111,12 @@
             "url": "{{baseUrl}}/api/categories",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"PM Income {{tag}}\",\n  \"kind\": \"income\"\n}"
+              "raw": "{\n  \"name\": \"PM Income {{tag}}\"\n}"
             }
           }
         },
         {
-          "name": "Create expense category (explicit sortOrder)",
+          "name": "Create category (explicit sortOrder)",
           "event": [
             {
               "listen": "test",
@@ -146,7 +146,7 @@
             "url": "{{baseUrl}}/api/categories",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"PM Expense {{tag}}\",\n  \"kind\": \"expense\",\n  \"sortOrder\": 3\n}"
+              "raw": "{\n  \"name\": \"PM Expense {{tag}}\",\n  \"sortOrder\": 3\n}"
             }
           }
         },
@@ -179,7 +179,7 @@
             "url": "{{baseUrl}}/api/categories",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"kind\": \"income\"\n}"
+              "raw": "{\n  \"subcategories\": [\"Colour print\"]\n}"
             }
           }
         },
@@ -212,7 +212,7 @@
             "url": "{{baseUrl}}/api/categories",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"A\",\n  \"kind\": \"income\"\n}"
+              "raw": "{\n  \"name\": \"A\"\n}"
             }
           }
         },
@@ -245,12 +245,12 @@
             "url": "{{baseUrl}}/api/categories",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\n  \"kind\": \"income\"\n}"
+              "raw": "{\n  \"name\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"\n}"
             }
           }
         },
         {
-          "name": "Reject duplicate (different casing, same kind)",
+          "name": "Reject duplicate (different casing)",
           "event": [
             {
               "listen": "test",
@@ -278,44 +278,12 @@
             "url": "{{baseUrl}}/api/categories",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"pm income {{tag}}\",\n  \"kind\": \"income\"\n}"
+              "raw": "{\n  \"name\": \"pm income {{tag}}\"\n}"
             }
           }
         },
         {
-          "name": "Same name in other kind is allowed",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 201', () => pm.response.to.have.status(201));"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{adminToken}}"
-              }
-            ],
-            "url": "{{baseUrl}}/api/categories",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"PM Income {{tag}}\",\n  \"kind\": \"expense\"\n}"
-            }
-          }
-        },
-        {
-          "name": "Reject invalid kind",
+          "name": "Reject removed kind field",
           "event": [
             {
               "listen": "test",
@@ -342,7 +310,7 @@
             "url": "{{baseUrl}}/api/categories",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Valid\",\n  \"kind\": \"refund\"\n}"
+              "raw": "{\n  \"name\": \"Valid\",\n  \"kind\": \"income\"\n}"
             }
           }
         },
@@ -374,7 +342,7 @@
             "url": "{{baseUrl}}/api/categories",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Valid\",\n  \"kind\": \"income\",\n  \"status\": \"inactive\"\n}"
+              "raw": "{\n  \"name\": \"Valid\",\n  \"status\": \"inactive\"\n}"
             }
           }
         },
@@ -406,7 +374,7 @@
             "url": "{{baseUrl}}/api/categories",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Valid\",\n  \"kind\": \"income\",\n  \"id\": \"00000000-0000-4000-8000-000000000000\"\n}"
+              "raw": "{\n  \"name\": \"Valid\",\n  \"id\": \"00000000-0000-4000-8000-000000000000\"\n}"
             }
           }
         },
@@ -438,7 +406,7 @@
             "url": "{{baseUrl}}/api/categories",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Valid\",\n  \"kind\": \"income\",\n  \"businessId\": \"x\"\n}"
+              "raw": "{\n  \"name\": \"Valid\",\n  \"businessId\": \"x\"\n}"
             }
           }
         },
@@ -466,7 +434,7 @@
             "url": "{{baseUrl}}/api/categories",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Valid\",\n  \"kind\": \"income\"\n}"
+              "raw": "{\n  \"name\": \"Valid\"\n}"
             }
           }
         },
@@ -499,7 +467,7 @@
             "url": "{{baseUrl}}/api/categories",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"Valid\",\n  \"kind\": \"income\"\n}"
+              "raw": "{\n  \"name\": \"Valid\"\n}"
             }
           }
         }
@@ -604,7 +572,7 @@
             "url": "{{baseUrl}}/api/categories/{{catId}}/subcategories",
             "body": {
               "mode": "raw",
-              "raw": "{}"
+              "raw": "{\n  \"subcategories\": [\"Colour print\"]\n}"
             }
           }
         },
@@ -744,7 +712,7 @@
       "name": "CAT-01 List categories",
       "item": [
         {
-          "name": "List all (nested, incl. inactive)",
+          "name": "Default list (active only, nested)",
           "event": [
             {
               "listen": "test",
@@ -753,7 +721,7 @@
                 "exec": [
                   "pm.test('status is 200', () => pm.response.to.have.status(200));",
                   "pm.test('envelope', () => { const j = pm.response.json(); pm.expect(j.success).to.be.true; pm.expect(j.meta.requestId).to.be.a('string'); });",
-                  "pm.test('nested + sorted', () => { const d = pm.response.json().data; pm.expect(d.length).to.be.above(0); const o = d.map(c => c.sortOrder); pm.expect(o).to.eql([...o].sort((a,b)=>a-b)); pm.expect(d.every(c => Array.isArray(c.subcategories))).to.be.true; });"
+                  "pm.test('nested + sorted', () => { const d = pm.response.json().data; pm.expect(d.length).to.be.above(0); const o = d.map(c => c.sortOrder); pm.expect(o).to.eql([...o].sort((a,b)=>a-b)); pm.expect(d.every(c => c.status === 'active' && c.subcategories.every(s => s.status === 'active'))).to.be.true; });"
                 ]
               }
             }
@@ -771,64 +739,6 @@
               }
             ],
             "url": "{{baseUrl}}/api/categories?search={{tag}}"
-          }
-        },
-        {
-          "name": "Filter kind=income",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
-                  "pm.test('all income', () => pm.expect(pm.response.json().data.every(c => c.kind === 'income')).to.be.true);"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{adminToken}}"
-              }
-            ],
-            "url": "{{baseUrl}}/api/categories?kind=income&search={{tag}}"
-          }
-        },
-        {
-          "name": "Filter kind=expense",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
-                  "pm.test('all expense', () => pm.expect(pm.response.json().data.every(c => c.kind === 'expense')).to.be.true);"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{adminToken}}"
-              }
-            ],
-            "url": "{{baseUrl}}/api/categories?kind=expense&search={{tag}}"
           }
         },
         {
@@ -971,34 +881,6 @@
               }
             ],
             "url": "{{baseUrl}}/api/categories?include=&search={{tag}}"
-          }
-        },
-        {
-          "name": "Invalid kind -> 400",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 400', () => pm.response.to.have.status(400));"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "GET",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{adminToken}}"
-              }
-            ],
-            "url": "{{baseUrl}}/api/categories?kind=refund"
           }
         },
         {
@@ -1305,39 +1187,7 @@
             "url": "{{baseUrl}}/api/categories/{{catId}}",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"PM Expense {{tag}}\",\n  \"kind\": \"expense\"\n}"
-            }
-          }
-        },
-        {
-          "name": "Change kind on unused category",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 200', () => pm.response.to.have.status(200));"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "PATCH",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{adminToken}}"
-              }
-            ],
-            "url": "{{baseUrl}}/api/categories/{{expCatId}}",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"kind\": \"income\"\n}"
+              "raw": "{\n  \"name\": \"PM Expense {{tag}}\"\n}"
             }
           }
         },
@@ -1956,6 +1806,333 @@
               }
             ],
             "url": "{{baseUrl}}/api/lookups"
+          }
+        }
+      ]
+    },
+    {
+      "name": "CAT-07 / SUB-05 Delete category and subcategory",
+      "item": [
+        {
+          "name": "Create throwaway category with subcategories",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 201', () => pm.response.to.have.status(201));",
+                  "const c = pm.response.json().data; pm.collectionVariables.set('delCatId', c.id); pm.collectionVariables.set('delSubId', c.subcategories[0].id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/categories",
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"PM Delete {{tag}}\",\n  \"subcategories\": [\n    \"Delete sub A {{tag}}\",\n    \"Delete sub B {{tag}}\"\n  ]\n}"
+            }
+          }
+        },
+        {
+          "name": "Detail flags subcategories as removable",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('removable', () => { const d = pm.response.json().data; pm.expect(d.usage.removable).to.be.true; pm.expect(d.subcategories.every(s => s.removable === true)).to.be.true; });"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/categories/{{delCatId}}"
+          }
+        },
+        {
+          "name": "Staff cannot delete subcategory -> 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{staffToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/subcategories/{{delSubId}}"
+          }
+        },
+        {
+          "name": "Delete unused subcategory",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('envelope', () => { const j = pm.response.json(); pm.expect(j.success).to.be.true; pm.expect(j.meta.requestId).to.be.a('string'); });",
+                  "pm.test('deleted', () => pm.expect(pm.response.json().data.id).to.eql(pm.collectionVariables.get('delSubId')));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/subcategories/{{delSubId}}"
+          }
+        },
+        {
+          "name": "Repeat delete subcategory -> 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/subcategories/{{delSubId}}"
+          }
+        },
+        {
+          "name": "Malformed subcategory id -> 422",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 422', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/subcategories/nope"
+          }
+        },
+        {
+          "name": "Staff cannot delete category -> 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{staffToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/categories/{{delCatId}}"
+          }
+        },
+        {
+          "name": "No token -> 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 401', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/categories/{{delCatId}}"
+          }
+        },
+        {
+          "name": "Delete unused category (with its remaining subcategory)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('envelope', () => { const j = pm.response.json(); pm.expect(j.success).to.be.true; pm.expect(j.meta.requestId).to.be.a('string'); });",
+                  "pm.test('cascade count', () => pm.expect(pm.response.json().data.deletedSubcategoryCount).to.eql(1));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/categories/{{delCatId}}"
+          }
+        },
+        {
+          "name": "Repeat delete category -> 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 404', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/categories/{{delCatId}}"
+          }
+        },
+        {
+          "name": "Malformed category id -> 422",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('status is 422', () => pm.response.to.have.status(422));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{adminToken}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/categories/nope"
+          }
+        },
+        {
+          "name": "(409 CATEGORY_IN_USE / SUBCATEGORY_IN_USE for records referenced by a transaction or item is covered by the automated integration suite - it needs such a row. Deactivate instead.)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/categories/{{delCatId}}"
           }
         }
       ]

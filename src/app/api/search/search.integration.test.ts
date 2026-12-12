@@ -93,7 +93,7 @@ SUITE('Global search API (SRC-01)', () => {
     await makeUser('nothing', []);
     await makeUser('inactive', [], { status: 'inactive' });
 
-    const category = (await orm.Category.where({ kind: 'income', status: 'active' }).first())!;
+    const category = (await orm.Category.where({ status: 'active' }).first())!;
     await orm.Customer.create({ name: `Anu ${needle}`, phone: `+9198${tag.replace(/\D/g, '1')}111111`.slice(0, 13), email: `cust-${tag}@example.test`, notes: 'PRIVATE-NOTE' } as never);
     await orm.Customer.create({ name: `Anu inactive ${needle}`, status: 'inactive' } as never);
     await orm.Item.create({ name: `Printing ${needle}`, itemType: 'service', categoryId: category.id, defaultPrice: '120.00', standardCost: '40.00' } as never);
@@ -213,7 +213,7 @@ SUITE('Global search API (SRC-01)', () => {
   describe('limits', () => {
     it('applies the limit to each group independently, defaulting to 5', async () => {
       const orm = db.orm.public;
-      const category = (await orm.Category.where({ kind: 'income', status: 'active' }).first())!;
+      const category = (await orm.Category.where({ status: 'active' }).first())!;
       const marker = `lim${tag}`;
       for (let i = 0; i < 7; i += 1) {
         await orm.Item.create({ name: `${marker} item ${i}`, itemType: 'product', categoryId: category.id } as never);

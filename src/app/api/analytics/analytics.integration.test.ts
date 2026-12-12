@@ -98,9 +98,9 @@ SUITE('Analytics (ANL-01..ANL-06)', () => {
     await clearWindow();
     cash = (await orm.PaymentMethod.create({ name: `Cash ${tag}`, code: `cash_${tag}` })).id;
     upi = (await orm.PaymentMethod.create({ name: `UPI ${tag}`, code: `upi_${tag}` })).id;
-    incCat = (await orm.Category.create({ name: `Printing ${tag}`, kind: 'income', sortOrder: 1 })).id;
-    paperCat = (await orm.Category.create({ name: `Paper ${tag}`, kind: 'expense', sortOrder: 1 })).id;
-    rentCat = (await orm.Category.create({ name: `Rent ${tag}`, kind: 'expense', sortOrder: 2 })).id;
+    incCat = (await orm.Category.create({ name: `Printing ${tag}`, sortOrder: 1 })).id;
+    paperCat = (await orm.Category.create({ name: `Paper ${tag}`, sortOrder: 1 })).id;
+    rentCat = (await orm.Category.create({ name: `Rent ${tag}`, sortOrder: 2 })).id;
     sub = (await orm.Subcategory.create({ categoryId: incCat, name: `Color ${tag}`, sortOrder: 1 })).id;
     itemA = (await orm.Item.create({ name: `Alpha ${tag}`, itemType: 'service', categoryId: incCat, defaultPrice: '10.00', standardCost: '4.00' } as never)).id;
     itemB = (await orm.Item.create({ name: `Beta ${tag}`, itemType: 'product', categoryId: incCat, defaultPrice: '100.00', status: 'inactive' } as never)).id;
@@ -298,7 +298,7 @@ SUITE('Analytics (ANL-01..ANL-06)', () => {
       expect(json.data.total).toBe('380.00');
     });
 
-    it('subcategory needs a valid category of the right kind', async () => {
+    it('subcategory needs an existing category', async () => {
       const ok = await get(`type=income&dimension=subcategory&categoryId=${incCat}`);
       expect(ok.status).toBe(200);
       expect(ok.json.data.rows.map((r: { label: string; value: string }) => [r.label, r.value])).toEqual([
@@ -306,7 +306,7 @@ SUITE('Analytics (ANL-01..ANL-06)', () => {
       ]);
       for (const query of [
         'type=expense&dimension=subcategory', `type=income&dimension=subcategory&categoryId=${randomUUID()}`,
-        `type=expense&dimension=subcategory&categoryId=${incCat}`, `type=income&dimension=category&categoryId=${incCat}`,
+        `type=income&dimension=category&categoryId=${incCat}`,
         'type=income&dimension=recordedBy',
       ]) {
         const res = await get(query);

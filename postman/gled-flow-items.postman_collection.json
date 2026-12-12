@@ -109,7 +109,7 @@
             "url": "{{baseUrl}}/api/categories",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"{{tag}} PmInc\",\n  \"kind\": \"income\"\n}"
+              "raw": "{\n  \"name\": \"{{tag}} PmInc\"\n}"
             }
           }
         },
@@ -142,7 +142,7 @@
             "url": "{{baseUrl}}/api/categories",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"{{tag}} PmInc2\",\n  \"kind\": \"income\"\n}"
+              "raw": "{\n  \"name\": \"{{tag}} PmInc2\"\n}"
             }
           }
         },
@@ -175,7 +175,7 @@
             "url": "{{baseUrl}}/api/categories",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"{{tag}} PmExp\",\n  \"kind\": \"expense\"\n}"
+              "raw": "{\n  \"name\": \"{{tag}} PmExp\"\n}"
             }
           }
         },
@@ -208,7 +208,7 @@
             "url": "{{baseUrl}}/api/categories",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"{{tag}} PmDead\",\n  \"kind\": \"income\"\n}"
+              "raw": "{\n  \"name\": \"{{tag}} PmDead\"\n}"
             }
           }
         },
@@ -396,7 +396,7 @@
             "url": "{{baseUrl}}/api/categories",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"{{tag}} PmParent\",\n  \"kind\": \"income\"\n}"
+              "raw": "{\n  \"name\": \"{{tag}} PmParent\"\n}"
             }
           }
         },
@@ -535,7 +535,7 @@
             "url": "{{baseUrl}}/api/items",
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"itemType\": \"service\",\n  \"categoryId\": \"{{incomeCatId}}\",\n  \"defaultPrice\": \"1.00\"\n}"
+              "raw": "{\n  \"subcategories\": [\"Colour print\"]\n}"
             }
           }
         },
@@ -800,39 +800,6 @@
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"{{tag}} Dead cat\",\n  \"itemType\": \"service\",\n  \"categoryId\": \"{{deadCatId}}\",\n  \"defaultPrice\": \"15.00\"\n}"
-            }
-          }
-        },
-        {
-          "name": "Reject expense category",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 422', () => pm.response.to.have.status(422));",
-                  "pm.test('error code CATEGORY_KIND_MISMATCH', () => pm.expect(pm.response.json().error.code).to.eql('CATEGORY_KIND_MISMATCH'));"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "POST",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{adminToken}}"
-              }
-            ],
-            "url": "{{baseUrl}}/api/items",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"name\": \"{{tag}} Exp cat\",\n  \"itemType\": \"service\",\n  \"categoryId\": \"{{expenseCatId}}\",\n  \"defaultPrice\": \"15.00\"\n}"
             }
           }
         },
@@ -2041,39 +2008,6 @@
             "body": {
               "mode": "raw",
               "raw": "{\n  \"categoryId\": \"{{deadCatId}}\"\n}"
-            }
-          }
-        },
-        {
-          "name": "Reject expense category",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "pm.test('status is 422', () => pm.response.to.have.status(422));",
-                  "pm.test('error code CATEGORY_KIND_MISMATCH', () => pm.expect(pm.response.json().error.code).to.eql('CATEGORY_KIND_MISMATCH'));"
-                ]
-              }
-            }
-          ],
-          "request": {
-            "method": "PATCH",
-            "header": [
-              {
-                "key": "Content-Type",
-                "value": "application/json"
-              },
-              {
-                "key": "Authorization",
-                "value": "Bearer {{adminToken}}"
-              }
-            ],
-            "url": "{{baseUrl}}/api/items/{{itemId}}",
-            "body": {
-              "mode": "raw",
-              "raw": "{\n  \"categoryId\": \"{{expenseCatId}}\"\n}"
             }
           }
         },

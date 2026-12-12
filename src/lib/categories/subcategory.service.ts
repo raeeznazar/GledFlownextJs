@@ -10,13 +10,16 @@ import { AuditEntityType, CategoryAuditAction, CategoryErrorCode } from './const
 import {
   categoryInactive,
   categoryNotFound,
+  isForeignKeyViolation,
   mapUniqueViolation,
+  subcategoryInUse,
   subcategoryNameTaken,
   subcategoryNotFound,
 } from './errors';
 import { invalidateCategoryLookups } from './lookup-cache';
 import { toSubcategoryDto, type ISubcategoryDto } from './mapper';
 import {
+  countSubcategoryReferences,
   findSubcategoryNameConflict,
   lockCategory,
   lockSubcategory,
@@ -224,3 +227,45 @@ export async function reactivateSubcategory(
 }
 
 export const updateSubcategory = invalidatingSummaries(updateSubcategoryCommitted);
+
+export interface IDeletedSubcategory {
+  readonly id: string;
+  readonly categoryId: string;
+  readonly name: string;
+}
+
+/**
+ * SUB-05 — Hard delete, only while no transaction or item references the subcategory.
+ * Otherwise 409 SUBCATEGORY_IN_USE: deactivate it instead (history keeps its label).
+ */
+export async function deleteSubcategory(
+  audit: IAuditContext,
+  subcategoryId: string,
+): Promise<IDeletedSubcategory> {
+  return mutate(async () => {
+    try {
+      return await db.transaction(async tx => {
+        const current = await lockSubcategory(tx, subcategoryId);
+        if (!current) {
+          throw subcategoryNotFound();
+        }
+        const references = await countSubcategoryReferences(tx, subcategoryId);
+        if (references.transactionCount > 0 || references.itemCount > 0) {
+          throw subcategoryInUse(references);
+        }
+        await tx.orm.public.Subcategory.where({ id: subcategoryId }).delete();
+        await recordCategoryAudit(tx, audit, {
+          action: CategoryAuditAction.SubcategoryDeleted,
+          entityType: AuditEntityType.Subcategory,
+          entityId: current.id,
+          entityLabel: current.name,
+          changes: { name: { old: current.name, new: null } },
+          metadata: { categoryId: current.categoryId },
+        });
+        return { id: current.id, categoryId: current.categoryId, name: current.name };
+      });
+    } catch (error: unknown) {
+      throw isForeignKeyViolation(error) ? subcategoryInUse() : error;
+    }
+  });
+}

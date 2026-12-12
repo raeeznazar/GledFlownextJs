@@ -86,9 +86,9 @@ SUITE('Reports (RPT-01, RPT-02)', () => {
     await makeUser('analyticsOnly', ['analytics:view']);
     await clearWindow();
     paymentMethodId = (await orm.PaymentMethod.create({ name: `Rpt PM ${tag}`, code: `r${tag}`, sortOrder: 9000 } as never)).id;
-    incCat = (await orm.Category.create({ name: `Printing ${tag}`, kind: 'income', sortOrder: 1 })).id;
-    const paper = (await orm.Category.create({ name: `Paper ${tag}`, kind: 'expense', sortOrder: 1 })).id;
-    const rent = (await orm.Category.create({ name: `Rent ${tag}`, kind: 'expense', sortOrder: 2 })).id;
+    incCat = (await orm.Category.create({ name: `Printing ${tag}`, sortOrder: 1 })).id;
+    const paper = (await orm.Category.create({ name: `Paper ${tag}`, sortOrder: 1 })).id;
+    const rent = (await orm.Category.create({ name: `Rent ${tag}`, sortOrder: 2 })).id;
     const item = (await orm.Item.create({ name: `Alpha ${tag}`, itemType: 'service', categoryId: incCat, defaultPrice: '10.00' } as never)).id;
 
     const i1 = (await txn({ type: 'income', total: '100.00', occurredAt: at('2018-06-03', 10), categoryId: incCat, itemId: item })).id;

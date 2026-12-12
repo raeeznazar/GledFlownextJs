@@ -19,7 +19,8 @@ export interface CreateCustomerInput {
 }
 
 /** Customer as returned by the API: purchase figures are nested under `stats`. */
-interface ApiCustomer extends Omit<Customer, "totalSpent" | "totalOrders" | "lastOrderAt"> {
+interface ApiCustomer
+  extends Omit<Customer, "totalSpent" | "totalOrders" | "lastOrderAt" | "email" | "notes" | "createdAt"> {
   email: string | null;
   /** Omitted when the caller lacks `transaction:view_all`. */
   stats?: {

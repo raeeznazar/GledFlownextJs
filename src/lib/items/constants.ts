@@ -25,7 +25,6 @@ export const ItemErrorCode = {
   ItemAlreadyActive: 'ITEM_ALREADY_ACTIVE',
   /** Implementation choice: the spec is silent on editing an inactive item. */
   ItemInactive: 'ITEM_INACTIVE',
-  CategoryKindMismatch: 'CATEGORY_KIND_MISMATCH',
   SubcategoryCategoryMismatch: 'SUBCATEGORY_CATEGORY_MISMATCH',
   SubcategoryInactive: 'SUBCATEGORY_INACTIVE',
 } as const;

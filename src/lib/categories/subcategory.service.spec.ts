@@ -6,6 +6,8 @@ const h = vi.hoisted(() => ({
   findSubcategoryNameConflict: vi.fn(),
   nextSubcategorySortOrder: vi.fn(),
   update: vi.fn(),
+  remove: vi.fn(),
+  countRefs: vi.fn(),
   create: vi.fn(),
   recordAudit: vi.fn(),
   invalidate: vi.fn(),
@@ -15,7 +17,7 @@ vi.mock('@/prisma/db', () => {
   const tx = {
     orm: {
       public: {
-        Subcategory: { where: () => ({ update: h.update }), create: h.create },
+        Subcategory: { where: () => ({ update: h.update, delete: h.remove }), create: h.create },
       },
     },
   };
@@ -23,6 +25,7 @@ vi.mock('@/prisma/db', () => {
 });
 vi.mock('./repository', () => ({
   findSubcategoryNameConflict: h.findSubcategoryNameConflict,
+  countSubcategoryReferences: h.countRefs,
   lockCategory: h.lockCategory,
   lockSubcategory: h.lockSubcategory,
   nextSubcategorySortOrder: h.nextSubcategorySortOrder,
@@ -33,6 +36,7 @@ vi.mock('./audit', () => ({ recordCategoryAudit: h.recordAudit }));
 import {
   createSubcategory,
   deactivateSubcategory,
+  deleteSubcategory,
   reactivateSubcategory,
   updateSubcategory,
 } from './subcategory.service';
@@ -55,6 +59,7 @@ beforeEach(() => {
   h.lockSubcategory.mockResolvedValue(sub());
   h.findSubcategoryNameConflict.mockResolvedValue(null);
   h.update.mockResolvedValue(sub({ name: 'Renamed' }));
+  h.countRefs.mockResolvedValue({ transactionCount: 0, itemCount: 0 });
 });
 
 describe('subcategory key rules', () => {
@@ -115,6 +120,45 @@ describe('subcategory key rules', () => {
     h.lockSubcategory.mockResolvedValue(sub({ status: 'active' }));
     await expect(reactivateSubcategory(audit, 's1')).rejects.toMatchObject({
       code: 'SUBCATEGORY_ALREADY_ACTIVE',
+    });
+  });
+});
+
+describe('deleteSubcategory', () => {
+  it('deletes an unreferenced subcategory and audits it', async () => {
+    await expect(deleteSubcategory(audit, 's1')).resolves.toEqual({
+      id: 's1',
+      categoryId: 'c1',
+      name: 'Posters',
+    });
+    expect(h.remove).toHaveBeenCalledOnce();
+    expect(h.recordAudit.mock.calls[0]?.[2]).toMatchObject({ action: 'subcategory.deleted' });
+    expect(h.invalidate).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ['transactions', { transactionCount: 1, itemCount: 0 }],
+    ['items', { transactionCount: 0, itemCount: 1 }],
+  ])('refuses with 409 SUBCATEGORY_IN_USE when %s reference it', async (_name, counts) => {
+    h.countRefs.mockResolvedValue(counts);
+    await expect(deleteSubcategory(audit, 's1')).rejects.toMatchObject({
+      status: 409,
+      code: 'SUBCATEGORY_IN_USE',
+    });
+    expect(h.remove).not.toHaveBeenCalled();
+  });
+
+  it('is 404 for a missing subcategory', async () => {
+    h.lockSubcategory.mockResolvedValue(null);
+    await expect(deleteSubcategory(audit, 's1')).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('maps a foreign-key refusal after the check to the same 409', async () => {
+    h.remove.mockRejectedValue(
+      Object.assign(new Error('violates foreign key constraint'), { code: '23503' }),
+    );
+    await expect(deleteSubcategory(audit, 's1')).rejects.toMatchObject({
+      code: 'SUBCATEGORY_IN_USE',
     });
   });
 });

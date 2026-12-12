@@ -9,13 +9,13 @@ import { selectIntegrationSuite } from '@/lib/common/test-db-guard';
 import { db } from '@/prisma/db';
 
 import { GET as lookupsGet } from '../lookups/route';
-import { PATCH as subPatch } from '../subcategories/[subcategoryId]/route';
+import { DELETE as subDelete, PATCH as subPatch } from '../subcategories/[subcategoryId]/route';
 import { POST as subDeactivate } from '../subcategories/[subcategoryId]/deactivate/route';
 import { POST as subReactivate } from '../subcategories/[subcategoryId]/reactivate/route';
 import { POST as subCreate } from './[categoryId]/subcategories/route';
 import { POST as catDeactivate } from './[categoryId]/deactivate/route';
 import { POST as catReactivate } from './[categoryId]/reactivate/route';
-import { GET as catDetail, PATCH as catPatch } from './[categoryId]/route';
+import { DELETE as catDelete, GET as catDetail, PATCH as catPatch } from './[categoryId]/route';
 import { GET as catList, POST as catCreate } from './route';
 
 // Integration: real database + real JWT sessions. Requires a MIGRATED and SEEDED *test*
@@ -96,13 +96,16 @@ SUITE('Categories and subcategories API (CAT-01..06, SUB-01..04, lookups)', () =
     call(subDeactivate as THandler, 'POST', { token: admin, params: { subcategoryId: id } });
   const reactivateSub = (id: string): Promise<IResult> =>
     call(subReactivate as THandler, 'POST', { token: admin, params: { subcategoryId: id } });
+  const deleteCat = (id: string, token = admin): Promise<IResult> =>
+    call(catDelete as THandler, 'DELETE', { token, params: { categoryId: id } });
+  const deleteSub = (id: string, token = admin): Promise<IResult> =>
+    call(subDelete as THandler, 'DELETE', { token, params: { subcategoryId: id } });
   const list = (query = '', token = admin): Promise<IResult> =>
     call(catList as THandler, 'GET', { token, query });
   const lookups = (token = admin, headers?: Record<string, string>): Promise<IResult> =>
     call(lookupsGet as THandler, 'GET', { token, headers });
   const lookupIds = (result: IResult): string[] =>
-    [...result.json.data.categories.income, ...result.json.data.categories.expense]
-      .map((c: { id: string }) => c.id);
+    result.json.data.categories.map((c: { id: string }) => c.id);
 
   beforeAll(async () => {
     [admin, adminId] = await makeUser('Admin');
@@ -117,7 +120,7 @@ SUITE('Categories and subcategories API (CAT-01..06, SUB-01..04, lookups)', () =
       const denied = await list('', staff);
       expect(denied.status).toBe(403);
       expect(denied.json.error.code).toBe('PERMISSION_DENIED');
-      expect((await createCat({ name: 'Nope', kind: 'income' }, staff)).status).toBe(403);
+      expect((await createCat({ name: 'Nope' }, staff)).status).toBe(403);
     });
     it('lets any authenticated user read lookups', async () => {
       expect((await lookups(staff)).status).toBe(200);
@@ -126,21 +129,38 @@ SUITE('Categories and subcategories API (CAT-01..06, SUB-01..04, lookups)', () =
   });
 
   describe('CAT-02 create', () => {
-    it('creates income and expense categories, defaulting sortOrder and status', async () => {
-      const income = await createCat({ name: `  ${n('Income A')}  `, kind: 'income' });
+    it('creates categories, defaulting sortOrder and status', async () => {
+      const income = await createCat({ name: `  ${n('Income A')}  ` });
       expect(income.status).toBe(201);
       expect(income.json.success).toBe(true);
       expect(income.json.data).toMatchObject({
-        name: n('Income A'), kind: 'income', status: 'active', subcategories: [],
+        name: n('Income A'), status: 'active', subcategories: [],
       });
       expect(income.json.data.sortOrder).toBeGreaterThanOrEqual(1);
       expect(income.json.meta.requestId).toBeTruthy();
-      const expense = await createCat({ name: n('Expense A'), kind: 'expense', sortOrder: 3 });
+      const expense = await createCat({ name: n('Expense A'), sortOrder: 3 });
       expect(expense.status).toBe(201);
       expect(expense.json.data.sortOrder).toBe(3);
     });
+    it('creates the category and its subcategories together, in the order given', async () => {
+      const created = await createCat({
+        name: n('Printing'), subcategories: [n('Colour print'), n('B&W print')],
+      });
+      expect(created.status).toBe(201);
+      expect(created.json.data.subcategories.map((s: { name: string; sortOrder: number }) => [s.name, s.sortOrder]))
+        .toEqual([[n('Colour print'), 1], [n('B&W print'), 2]]);
+      const detail = await getCat(created.json.data.id);
+      expect(detail.json.data.usage.activeSubcategoryCount).toBe(2);
+    });
+    it('creates nothing when the category name is taken', async () => {
+      await createCat({ name: n('Atomic') });
+      const sub = n('Atomic sub');
+      const dup = await createCat({ name: n('Atomic'), subcategories: [sub] });
+      expect(dup.status).toBe(409);
+      expect(await db.orm.public.Subcategory.where({ name: sub }).first()).toBeNull();
+    });
     it('records the creator and an audit row', async () => {
-      const created = await createCat({ name: n('Audited'), kind: 'income' });
+      const created = await createCat({ name: n('Audited') });
       const row = await db.orm.public.Category.where({ id: created.json.data.id }).first();
       expect(row?.createdById).toBe(adminId);
       const audit = await db.orm.public.AuditLog
@@ -151,13 +171,16 @@ SUITE('Categories and subcategories API (CAT-01..06, SUB-01..04, lookups)', () =
     });
     it('rejects invalid input with 422 and field details', async () => {
       for (const body of [
-        { kind: 'income' },
-        { name: 'A', kind: 'income' },
-        { name: 'x'.repeat(61), kind: 'income' },
-        { name: 'Valid name', kind: 'refund' },
-        { name: 'Valid name', kind: 'income', status: 'inactive' },
-        { name: 'Valid name', kind: 'income', id: randomUUID() },
-        { name: 'Valid name', kind: 'income', businessId: randomUUID() },
+        { subcategories: ['Colour'] },
+        { name: 'A' },
+        { name: 'x'.repeat(61) },
+        { name: 'Valid name', kind: 'income' },
+        { name: 'Valid name', subcategories: ['Colour', 'colour'] },
+        { name: 'Valid name', subcategories: ['x'] },
+        { name: 'Valid name', subcategories: 'Colour' },
+        { name: 'Valid name', status: 'inactive' },
+        { name: 'Valid name', id: randomUUID() },
+        { name: 'Valid name', businessId: randomUUID() },
       ]) {
         const res = await createCat(body);
         expect(res.status, JSON.stringify(body)).toBe(422);
@@ -165,16 +188,15 @@ SUITE('Categories and subcategories API (CAT-01..06, SUB-01..04, lookups)', () =
         expect(res.json.error.details.length).toBeGreaterThan(0);
       }
     });
-    it('rejects a duplicate in the same kind (any casing) but allows the other kind', async () => {
-      await createCat({ name: n('Dup'), kind: 'income' });
-      const dup = await createCat({ name: n('DUP').toUpperCase(), kind: 'income' });
+    it('rejects a duplicate name in any casing', async () => {
+      await createCat({ name: n('Dup') });
+      const dup = await createCat({ name: n('DUP').toUpperCase() });
       expect(dup.status).toBe(409);
       expect(dup.json.error.code).toBe('CATEGORY_NAME_TAKEN');
-      expect((await createCat({ name: n('Dup'), kind: 'expense' })).status).toBe(201);
     });
     it('lets exactly one of N concurrent duplicate creates win', async () => {
       const results = await Promise.all(
-        Array.from({ length: 6 }, () => createCat({ name: n('Race'), kind: 'income' })),
+        Array.from({ length: 6 }, () => createCat({ name: n('Race') })),
       );
       expect(results.filter(r => r.status === 201)).toHaveLength(1);
       expect(results.filter(r => r.status === 409).every(r => r.json.error.code === 'CATEGORY_NAME_TAKEN')).toBe(true);
@@ -184,7 +206,7 @@ SUITE('Categories and subcategories API (CAT-01..06, SUB-01..04, lookups)', () =
 
   describe('SUB-01 create subcategory', () => {
     it('creates under an active parent with categoryId from the path', async () => {
-      const cat = (await createCat({ name: n('Parent S'), kind: 'income' })).json.data;
+      const cat = (await createCat({ name: n('Parent S') })).json.data;
       const sub = await createSub(cat.id, { name: n('Child 1') });
       expect(sub.status).toBe(201);
       expect(sub.json.data).toMatchObject({
@@ -196,7 +218,7 @@ SUITE('Categories and subcategories API (CAT-01..06, SUB-01..04, lookups)', () =
       expect(row?.createdById).toBe(adminId);
     });
     it('rejects bad input, duplicates, unknown and inactive parents', async () => {
-      const cat = (await createCat({ name: n('Parent S2'), kind: 'income' })).json.data;
+      const cat = (await createCat({ name: n('Parent S2') })).json.data;
       await createSub(cat.id, { name: n('Card') });
       expect((await createSub(cat.id, {})).status).toBe(422);
       expect((await createSub(cat.id, { name: 'x' })).status).toBe(422);
@@ -215,7 +237,7 @@ SUITE('Categories and subcategories API (CAT-01..06, SUB-01..04, lookups)', () =
       expect(inactive.json.error.code).toBe('CATEGORY_INACTIVE');
     });
     it('lets exactly one of N concurrent duplicate creates win', async () => {
-      const cat = (await createCat({ name: n('Parent Race'), kind: 'expense' })).json.data;
+      const cat = (await createCat({ name: n('Parent Race') })).json.data;
       const results = await Promise.all(
         Array.from({ length: 6 }, () => createSub(cat.id, { name: n('RaceSub') })),
       );
@@ -227,28 +249,28 @@ SUITE('Categories and subcategories API (CAT-01..06, SUB-01..04, lookups)', () =
   describe('CAT-01 list', () => {
     let incomeId = '';
     beforeAll(async () => {
-      const income = (await createCat({ name: n('Listing'), kind: 'income', sortOrder: 9000 })).json.data;
+      const income = (await createCat({ name: n('Listing'), sortOrder: 9000 })).json.data;
       incomeId = income.id;
       await createSub(income.id, { name: n('Zeta sub'), sortOrder: 2 });
       await createSub(income.id, { name: n('Alpha sub'), sortOrder: 1 });
-      await createCat({ name: n('Listing Exp'), kind: 'expense', sortOrder: 9001 });
-      const off = (await createCat({ name: n('Listing Off'), kind: 'income', sortOrder: 9002 })).json.data;
+      await createCat({ name: n('Listing Exp'), sortOrder: 9001 });
+      const off = (await createCat({ name: n('Listing Off'), sortOrder: 9002 })).json.data;
       await deactivateCat(off.id);
     });
 
-    it('returns nested, sorted lists including inactive by default', async () => {
-      const res = await list(`?search=${encodeURIComponent(tag)}`);
+    it('returns nested, sorted lists of active records by default; status=all adds inactive ones', async () => {
+      const res = await list(`?status=all&search=${encodeURIComponent(tag)}`);
       expect(res.status).toBe(200);
       const names = res.json.data.map((c: { name: string }) => c.name);
       expect(names).toContain(n('Listing Off'));
+      const byDefault = await list(`?search=${encodeURIComponent(tag)}`);
+      expect(byDefault.json.data.map((c: { name: string }) => c.name)).not.toContain(n('Listing Off'));
       const orders = res.json.data.map((c: { sortOrder: number }) => c.sortOrder);
       expect(orders).toEqual([...orders].sort((a: number, b: number) => a - b));
       const listing = res.json.data.find((c: { id: string }) => c.id === incomeId);
       expect(listing.subcategories.map((s: { name: string }) => s.name)).toEqual([n('Alpha sub'), n('Zeta sub')]);
     });
-    it('filters by kind and status', async () => {
-      const kind = await list(`?kind=expense&search=${tag}`);
-      expect(kind.json.data.every((c: { kind: string }) => c.kind === 'expense')).toBe(true);
+    it('filters by status', async () => {
       const inactive = await list(`?status=inactive&search=${tag}`);
       expect(inactive.json.data.length).toBeGreaterThan(0);
       expect(inactive.json.data.every((c: { status: string }) => c.status === 'inactive')).toBe(true);
@@ -257,7 +279,7 @@ SUITE('Categories and subcategories API (CAT-01..06, SUB-01..04, lookups)', () =
       expect((await list(`?status=all&search=${tag}`)).status).toBe(200);
     });
     it('search matches subcategory names and keeps the parent with only matching children', async () => {
-      const res = await list(`?search=${encodeURIComponent(n('Zeta sub'))}`);
+      const res = await list(`?status=all&search=${encodeURIComponent(n('Zeta sub'))}`);
       expect(res.json.data).toHaveLength(1);
       expect(res.json.data[0].id).toBe(incomeId);
       expect(res.json.data[0].subcategories.map((s: { name: string }) => s.name)).toEqual([n('Zeta sub')]);
@@ -269,8 +291,8 @@ SUITE('Categories and subcategories API (CAT-01..06, SUB-01..04, lookups)', () =
     it('ignores unknown parameters', async () => {
       expect((await list(`?bogus=1&search=${tag}`)).status).toBe(200);
     });
-    it('rejects invalid kind, status and include with 400', async () => {
-      for (const query of ['?kind=refund', '?status=deleted', '?include=items']) {
+    it('rejects invalid status, include with 400', async () => {
+      for (const query of ['?status=deleted', '?include=items']) {
         const res = await list(query);
         expect(res.status, query).toBe(400);
         expect(res.json.error.code).toBe('BAD_REQUEST');
@@ -280,19 +302,19 @@ SUITE('Categories and subcategories API (CAT-01..06, SUB-01..04, lookups)', () =
 
   describe('CAT-03 detail and usage', () => {
     it('reports usage, nested subcategories and null lastUsedAt when unused', async () => {
-      const cat = (await createCat({ name: n('Usage'), kind: 'income' })).json.data;
+      const cat = (await createCat({ name: n('Usage') })).json.data;
       await createSub(cat.id, { name: n('U1') });
       const off = (await createSub(cat.id, { name: n('U2') })).json.data;
       await deactivateSub(off.id);
       const res = await getCat(cat.id);
       expect(res.status).toBe(200);
       expect(res.json.data.usage).toEqual({
-        transactionCount: 0, itemCount: 0, activeSubcategoryCount: 1, lastUsedAt: null,
+        transactionCount: 0, itemCount: 0, activeSubcategoryCount: 1, lastUsedAt: null, removable: true,
       });
       expect(res.json.data.subcategories).toHaveLength(2);
     });
     it('counts transactions (incl. under an inactive category), items and lastUsedAt', async () => {
-      const cat = (await createCat({ name: n('Usage 2'), kind: 'income' })).json.data;
+      const cat = (await createCat({ name: n('Usage 2') })).json.data;
       await db.orm.public.Item.create({
         name: n('Used item'), itemType: 'product', categoryId: cat.id,
       });
@@ -321,7 +343,7 @@ SUITE('Categories and subcategories API (CAT-01..06, SUB-01..04, lookups)', () =
 
   describe('CAT-04 update', () => {
     it('renames and reorders, bumps updatedAt, writes audit rows', async () => {
-      const cat = (await createCat({ name: n('Rename me'), kind: 'income', sortOrder: 5 })).json.data;
+      const cat = (await createCat({ name: n('Rename me'), sortOrder: 5 })).json.data;
       await new Promise(resolve => setTimeout(resolve, 15));
       const res = await patchCat(cat.id, { name: n('Renamed'), sortOrder: 2 });
       expect(res.status).toBe(200);
@@ -334,8 +356,8 @@ SUITE('Categories and subcategories API (CAT-01..06, SUB-01..04, lookups)', () =
       expect(row?.updatedById).toBe(adminId);
     });
     it('rejects empty body, unknown fields, duplicates and unknown ids', async () => {
-      const a = (await createCat({ name: n('Patch A'), kind: 'income' })).json.data;
-      const b = (await createCat({ name: n('Patch B'), kind: 'income' })).json.data;
+      const a = (await createCat({ name: n('Patch A') })).json.data;
+      const b = (await createCat({ name: n('Patch B') })).json.data;
       expect((await patchCat(a.id, {})).status).toBe(422);
       expect((await patchCat(a.id, { status: 'inactive' })).status).toBe(422);
       expect((await patchCat(a.id, { name: 'x' })).status).toBe(422);
@@ -346,39 +368,18 @@ SUITE('Categories and subcategories API (CAT-01..06, SUB-01..04, lookups)', () =
       // Renaming to its own name with different casing is allowed (same row).
       expect((await patchCat(b.id, { name: n('PATCH B') })).status).toBe(200);
     });
-    it('changes kind of an unused category and rechecks uniqueness in the target kind', async () => {
-      const a = (await createCat({ name: n('Kind A'), kind: 'income' })).json.data;
-      await createCat({ name: n('Kind A'), kind: 'expense' });
-      const clash = await patchCat(a.id, { kind: 'expense' });
-      expect(clash.status).toBe(409);
-      expect(clash.json.error.code).toBe('CATEGORY_NAME_TAKEN');
-      const b = (await createCat({ name: n('Kind B'), kind: 'income' })).json.data;
-      const ok = await patchCat(b.id, { kind: 'expense' });
-      expect(ok.status).toBe(200);
-      expect(ok.json.data.kind).toBe('expense');
-    });
-    it('locks the kind once a transaction or an item references the category', async () => {
-      const viaItem = (await createCat({ name: n('Locked item'), kind: 'income' })).json.data;
-      await db.orm.public.Item.create({ name: n('Locker'), itemType: 'service', categoryId: viaItem.id });
-      const lockedByItem = await patchCat(viaItem.id, { kind: 'expense' });
-      expect(lockedByItem.status).toBe(409);
-      expect(lockedByItem.json.error.code).toBe('CATEGORY_KIND_LOCKED');
-
-      const viaTxn = (await createCat({ name: n('Locked txn'), kind: 'expense' })).json.data;
-      await db.orm.public.Transaction.create({
-        referenceNo: `T-${randomUUID().slice(0, 12)}`, type: 'expense', occurredAt: new Date(),
-        categoryId: viaTxn.id, unitPrice: '5.00', subtotal: '5.00', total: '5.00',
-        paymentMethodId, recordedById: adminId,
-      } as never);
-      expect((await patchCat(viaTxn.id, { kind: 'income' })).json.error.code).toBe('CATEGORY_KIND_LOCKED');
-      // Same kind sent again, and a rename, are still fine for a referenced category.
-      expect((await patchCat(viaTxn.id, { kind: 'expense', name: n('Locked txn renamed') })).status).toBe(200);
+    it('rejects a rename to another category name and the removed kind field', async () => {
+      const a = (await createCat({ name: n('Clash A') })).json.data;
+      await createCat({ name: n('Clash B') });
+      const clash = await patchCat(a.id, { name: n('CLASH b') });
+      expect([clash.status, clash.json.error.code]).toEqual([409, 'CATEGORY_NAME_TAKEN']);
+      expect((await patchCat(a.id, { kind: 'expense' })).status).toBe(422);
     });
   });
 
   describe('CAT-05 / CAT-06 deactivate and reactivate (+ lookups)', () => {
     it('deactivates without touching subcategories or history, then reactivates', async () => {
-      const cat = (await createCat({ name: n('Toggle'), kind: 'income' })).json.data;
+      const cat = (await createCat({ name: n('Toggle') })).json.data;
       const active = (await createSub(cat.id, { name: n('Toggle active sub') })).json.data;
       const off = (await createSub(cat.id, { name: n('Toggle off sub') })).json.data;
       await deactivateSub(off.id);
@@ -415,8 +416,8 @@ SUITE('Categories and subcategories API (CAT-01..06, SUB-01..04, lookups)', () =
 
   describe('SUB-02 / SUB-03 / SUB-04', () => {
     it('renames and reorders; refuses moves, status and duplicates', async () => {
-      const cat = (await createCat({ name: n('Sub parent'), kind: 'income' })).json.data;
-      const other = (await createCat({ name: n('Sub other'), kind: 'income' })).json.data;
+      const cat = (await createCat({ name: n('Sub parent') })).json.data;
+      const other = (await createCat({ name: n('Sub other') })).json.data;
       const a = (await createSub(cat.id, { name: n('Sub A') })).json.data;
       await createSub(cat.id, { name: n('Sub B') });
       const res = await patchSub(a.id, { name: n('Sub A2'), sortOrder: 7 });
@@ -435,10 +436,10 @@ SUITE('Categories and subcategories API (CAT-01..06, SUB-01..04, lookups)', () =
       expect(missing.json.error.code).toBe('SUBCATEGORY_NOT_FOUND');
     });
     it('deactivates/reactivates, keeping history and syncing lookups', async () => {
-      const cat = (await createCat({ name: n('Sub toggle'), kind: 'income' })).json.data;
+      const cat = (await createCat({ name: n('Sub toggle') })).json.data;
       const sub = (await createSub(cat.id, { name: n('Toggle sub') })).json.data;
       const subIds = async (): Promise<string[]> => {
-        const tree = (await lookups()).json.data.categories.income;
+        const tree = (await lookups()).json.data.categories;
         return tree.find((c: { id: string }) => c.id === cat.id).subcategories.map((s: { id: string }) => s.id);
       };
       expect(await subIds()).toContain(sub.id);
@@ -472,6 +473,124 @@ SUITE('Categories and subcategories API (CAT-01..06, SUB-01..04, lookups)', () =
     });
   });
 
+  describe('inactive subcategories stay out of the category list', () => {
+    it('hides them with status=active and shows them with status=all|inactive', async () => {
+      const cat = (await createCat({ name: n('Hide sub'), subcategories: [n('Keep'), n('Hide')] })).json.data;
+      const hidden = cat.subcategories.find((x: { name: string }) => x.name === n('Hide'));
+      await deactivateSub(hidden.id);
+      const names = async (status: string): Promise<string[]> =>
+        (await list(`?status=${status}&search=${encodeURIComponent(n('Hide sub'))}`)).json.data
+          .find((c: { id: string }) => c.id === cat.id)
+          ?.subcategories.map((x: { name: string }) => x.name) ?? [];
+      expect(await names('active')).toEqual([n('Keep')]);
+      const byDefault = (await list(`?search=${encodeURIComponent(n('Hide sub'))}`)).json.data
+        .find((c: { id: string }) => c.id === cat.id);
+      expect(byDefault.subcategories.map((x: { name: string }) => x.name)).toEqual([n('Keep')]);
+      expect(await names('all')).toEqual([n('Keep'), n('Hide')]);
+      await reactivateSub(hidden.id);
+      expect(await names('active')).toEqual([n('Keep'), n('Hide')]);
+    });
+  });
+
+  describe('CAT-07 delete category', () => {
+    it('deletes an unused category with its subcategories and writes an audit row', async () => {
+      const cat = (await createCat({ name: n('Del me'), subcategories: [n('Del sub 1'), n('Del sub 2')] })).json.data;
+      expect((await getCat(cat.id)).json.data.usage.removable).toBe(true);
+      const res = await deleteCat(cat.id);
+      expect(res.status).toBe(200);
+      expect(res.json.data).toEqual({ id: cat.id, name: n('Del me'), deletedSubcategoryCount: 2 });
+      expect((await getCat(cat.id)).status).toBe(404);
+      expect(await db.orm.public.Subcategory.where({ categoryId: cat.id }).first()).toBeNull();
+      expect(lookupIds(await lookups())).not.toContain(cat.id);
+      const audit = await db.orm.public.AuditLog.where({ entityId: cat.id, action: 'category.deleted' }).first();
+      expect(audit?.userId).toBe(adminId);
+      expect((await deleteCat(cat.id)).status).toBe(404);
+    });
+    it('frees the name for reuse', async () => {
+      const cat = (await createCat({ name: n('Reuse') })).json.data;
+      await deleteCat(cat.id);
+      expect((await createCat({ name: n('Reuse') })).status).toBe(201);
+    });
+    it('refuses with 409 CATEGORY_IN_USE when a transaction references it, and deactivating still works', async () => {
+      const cat = (await createCat({ name: n('Del txn'), subcategories: [n('Del txn sub')] })).json.data;
+      await db.orm.public.Transaction.create({
+        referenceNo: `T-${randomUUID().slice(0, 12)}`, type: 'income', occurredAt: new Date(),
+        categoryId: cat.id, unitPrice: '5.00', subtotal: '5.00', total: '5.00',
+        paymentMethodId, recordedById: adminId,
+      } as never);
+      expect((await getCat(cat.id)).json.data.usage.removable).toBe(false);
+      const res = await deleteCat(cat.id);
+      expect([res.status, res.json.error.code]).toEqual([409, 'CATEGORY_IN_USE']);
+      expect((await getCat(cat.id)).json.data.subcategories).toHaveLength(1);
+      expect((await deactivateCat(cat.id)).status).toBe(200);
+    });
+    it('refuses with 409 CATEGORY_IN_USE when an item references it', async () => {
+      const cat = (await createCat({ name: n('Del item') })).json.data;
+      await db.orm.public.Item.create({ name: n('Del item product'), itemType: 'product', categoryId: cat.id });
+      const res = await deleteCat(cat.id);
+      expect([res.status, res.json.error.code]).toEqual([409, 'CATEGORY_IN_USE']);
+    });
+    it('needs category:manage, and 404/422 for unknown/malformed ids', async () => {
+      const cat = (await createCat({ name: n('Del perm') })).json.data;
+      expect((await deleteCat(cat.id, staff)).status).toBe(403);
+      expect((await call(catDelete as THandler, 'DELETE', { params: { categoryId: cat.id } })).status).toBe(401);
+      expect((await deleteCat(randomUUID())).status).toBe(404);
+      expect((await deleteCat('nope')).status).toBe(422);
+      expect((await getCat(cat.id)).status).toBe(200);
+    });
+  });
+
+  describe('SUB-05 delete subcategory', () => {
+    it('deletes an unused subcategory and leaves the category and siblings', async () => {
+      const cat = (await createCat({ name: n('Del sub parent'), subcategories: [n('Gone'), n('Stays')] })).json.data;
+      const gone = cat.subcategories.find((x: { name: string }) => x.name === n('Gone'));
+      const detail = (await getCat(cat.id)).json.data;
+      expect(detail.subcategories.every((x: { removable: boolean }) => x.removable)).toBe(true);
+      const res = await deleteSub(gone.id);
+      expect(res.status).toBe(200);
+      expect(res.json.data).toEqual({ id: gone.id, categoryId: cat.id, name: n('Gone') });
+      expect((await getCat(cat.id)).json.data.subcategories.map((x: { name: string }) => x.name)).toEqual([n('Stays')]);
+      const audit = await db.orm.public.AuditLog.where({ entityId: gone.id, action: 'subcategory.deleted' }).first();
+      expect(audit?.entityType).toBe('subcategory');
+      expect((await deleteSub(gone.id)).status).toBe(404);
+    });
+    it('refuses with 409 SUBCATEGORY_IN_USE when referenced; the detail flags it and deactivate works', async () => {
+      const cat = (await createCat({ name: n('Used sub parent'), subcategories: [n('Used sub'), n('Free sub')] })).json.data;
+      const used = cat.subcategories.find((x: { name: string }) => x.name === n('Used sub'));
+      await db.orm.public.Transaction.create({
+        referenceNo: `T-${randomUUID().slice(0, 12)}`, type: 'income', occurredAt: new Date(),
+        categoryId: cat.id, subcategoryId: used.id, unitPrice: '5.00', subtotal: '5.00', total: '5.00',
+        paymentMethodId, recordedById: adminId,
+      } as never);
+      await db.orm.public.Item.create({
+        name: n('Sub item'), itemType: 'product', categoryId: cat.id, subcategoryId: used.id,
+      });
+      const flags = (await getCat(cat.id)).json.data.subcategories;
+      expect(flags.find((x: { id: string }) => x.id === used.id))
+        .toMatchObject({ removable: false, transactionCount: 1, itemCount: 1 });
+      expect(flags.find((x: { name: string }) => x.name === n('Free sub')))
+        .toMatchObject({ removable: true, transactionCount: 0, itemCount: 0 });
+      const res = await deleteSub(used.id);
+      expect([res.status, res.json.error.code]).toEqual([409, 'SUBCATEGORY_IN_USE']);
+      expect((await deactivateSub(used.id)).json.data.status).toBe('inactive');
+    });
+    it('also blocks deleting the parent while only one of its subcategories is referenced', async () => {
+      const cat = (await createCat({ name: n('Parent blocked'), subcategories: [n('Ref sub')] })).json.data;
+      await db.orm.public.Item.create({
+        name: n('Ref item'), itemType: 'product', categoryId: cat.id, subcategoryId: cat.subcategories[0].id,
+      });
+      expect((await deleteCat(cat.id)).json.error.code).toBe('CATEGORY_IN_USE');
+    });
+    it('needs category:manage, and 404/422 for unknown/malformed ids', async () => {
+      const cat = (await createCat({ name: n('Sub perm'), subcategories: [n('Sub perm child')] })).json.data;
+      const id = cat.subcategories[0].id;
+      expect((await deleteSub(id, staff)).status).toBe(403);
+      expect((await deleteSub(randomUUID())).status).toBe(404);
+      expect((await deleteSub('nope')).status).toBe(422);
+      expect((await getCat(cat.id)).json.data.subcategories).toHaveLength(1);
+    });
+  });
+
   describe('LKP-01 lookups cache', () => {
     it('serves the active tree, ETag/304, and invalidates on every mutation', async () => {
       const first = await lookups();
@@ -481,13 +600,13 @@ SUITE('Categories and subcategories API (CAT-01..06, SUB-01..04, lookups)', () =
       expect(first.headers.get('x-lookups-version')).toBe(version);
       expect((await lookups(admin, { 'if-none-match': `"${version}"` })).status).toBe(304);
 
-      const cat = (await createCat({ name: n('Cache cat'), kind: 'expense' })).json.data;
+      const cat = (await createCat({ name: n('Cache cat') })).json.data;
       const afterCreate = await lookups();
       expect(lookupIds(afterCreate)).toContain(cat.id);
       expect(afterCreate.json.data.version).not.toBe(version);
 
       await patchCat(cat.id, { name: n('Cache cat renamed') });
-      const renamed = (await lookups()).json.data.categories.expense.find((c: { id: string }) => c.id === cat.id);
+      const renamed = (await lookups()).json.data.categories.find((c: { id: string }) => c.id === cat.id);
       expect(renamed.name).toBe(n('Cache cat renamed'));
 
       await deactivateCat(cat.id);
@@ -496,20 +615,18 @@ SUITE('Categories and subcategories API (CAT-01..06, SUB-01..04, lookups)', () =
     });
     it('sorts by sortOrder and exposes no status or inactive records', async () => {
       const tree = (await lookups()).json.data.categories;
-      for (const kind of ['income', 'expense'] as const) {
-        const orders = tree[kind].map((c: { sortOrder: number }) => c.sortOrder);
-        expect(orders).toEqual([...orders].sort((a: number, b: number) => a - b));
-        expect(tree[kind].every((c: object) => !('status' in c))).toBe(true);
-      }
+      const orders = tree.map((c: { sortOrder: number }) => c.sortOrder);
+      expect(orders).toEqual([...orders].sort((a: number, b: number) => a - b));
+      expect(tree.every((c: object) => !('status' in c))).toBe(true);
       expect((await call(lookupsGet as THandler, 'GET', { token: admin, query: '?include=payments' })).status).toBe(400);
     });
   });
 
   describe('database integrity', () => {
     it('keeps the case-insensitive unique indexes and RESTRICT foreign keys', async () => {
-      const cat = (await createCat({ name: n('Integrity'), kind: 'income' })).json.data;
+      const cat = (await createCat({ name: n('Integrity') })).json.data;
       const sub = (await createSub(cat.id, { name: n('Integrity sub') })).json.data;
-      await expect(db.orm.public.Category.create({ name: n('INTEGRITY'), kind: 'income' })).rejects.toThrow();
+      await expect(db.orm.public.Category.create({ name: n('INTEGRITY') })).rejects.toThrow();
       await expect(db.orm.public.Category.where({ id: cat.id }).delete()).rejects.toThrow();
       await expect(db.orm.public.Subcategory.where({ id: sub.id }).update({ name: 'x'.repeat(61) })).rejects.toThrow();
     });

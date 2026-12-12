@@ -118,12 +118,12 @@ SUITE('Lookups API (LKP-01)', () => {
     });
     it('lists only active categories and subcategories, nested under their parent', async () => {
       const orm = db.orm.public;
-      const cat = await orm.Category.create({ name: `Lk cat ${tag}`, kind: 'income', sortOrder: -9001 });
-      const off = await orm.Category.create({ name: `Lk off ${tag}`, kind: 'income', sortOrder: -9000, status: 'inactive' });
+      const cat = await orm.Category.create({ name: `Lk cat ${tag}`, sortOrder: -9001 });
+      const off = await orm.Category.create({ name: `Lk off ${tag}`, sortOrder: -9000, status: 'inactive' });
       const sub = await orm.Subcategory.create({ categoryId: cat.id, name: `Lk sub ${tag}`, sortOrder: 1 });
       const offSub = await orm.Subcategory.create({ categoryId: cat.id, name: `Lk offsub ${tag}`, sortOrder: 2, status: 'inactive' });
       invalidateCategoryLookups();
-      const { income } = (await lookups(staff)).json.data.categories;
+      const income = (await lookups(staff)).json.data.categories;
       const node = income.find((c: { id: string }) => c.id === cat.id);
       expect(node.subcategories.map((s: { id: string }) => s.id)).toEqual([sub.id]);
       expect(income.map((c: { id: string }) => c.id)).not.toContain(off.id);

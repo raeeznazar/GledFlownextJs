@@ -123,7 +123,7 @@ SUITE('Dashboard summary (DSH-01)', () => {
     await makeUser('writer', await roleWith('writer', [...all, 'transaction:create', 'transaction:cancel']));
     cash = (await orm.PaymentMethod.create({ name: `Cash ${tag}`, code: `cash_${tag}` })).id;
     upi = (await orm.PaymentMethod.create({ name: `UPI ${tag}`, code: `upi_${tag}` })).id;
-    categoryId = (await orm.Category.create({ name: `DshCat ${tag}`, kind: 'income', sortOrder: 1 })).id;
+    categoryId = (await orm.Category.create({ name: `DshCat ${tag}`, sortOrder: 1 })).id;
     cancelled.cancelledById = ids['admin'];
 
     // Isolation from earlier runs of this very suite.

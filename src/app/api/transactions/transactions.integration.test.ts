@@ -171,7 +171,7 @@ SUITE('Transactions API (TXN-01..TXN-07)', () => {
     const cash = await first(orm.PaymentMethod.where({ name: 'Cash' }).first(), 'Cash');
     const upi = await first(orm.PaymentMethod.where({ name: 'UPI' }).first(), 'UPI');
 
-    const inactiveCat = await orm.Category.create({ name: `Inactive ${tag}`, kind: 'income', status: 'inactive' });
+    const inactiveCat = await orm.Category.create({ name: `Inactive ${tag}`, status: 'inactive' });
     const inactiveSub = await orm.Subcategory.create({ name: `InSub ${tag}`, categoryId: incomeCat.id, status: 'inactive' });
     const inactiveItem = await orm.Item.create({
       name: `Inactive item ${tag}`, itemType: 'product', categoryId: incomeCat.id, status: 'inactive',
@@ -258,7 +258,6 @@ SUITE('Transactions API (TXN-01..TXN-07)', () => {
 
     it.each([
       ['inactive category', { categoryId: 'inactiveCat' }, 'REFERENCE_INACTIVE'],
-      ['expense category on income', { categoryId: 'expenseCat', subcategoryId: null, itemId: null }, 'CATEGORY_KIND_MISMATCH'],
       ['inactive subcategory', { subcategoryId: 'inactiveSub', itemId: null }, 'REFERENCE_INACTIVE'],
       ['subcategory of another category', { subcategoryId: 'otherSub', itemId: null }, 'SUBCATEGORY_NOT_IN_CATEGORY'],
       ['inactive item', { itemId: 'inactiveItem', subcategoryId: null }, 'REFERENCE_INACTIVE'],
@@ -272,12 +271,6 @@ SUITE('Transactions API (TXN-01..TXN-07)', () => {
       const r = await createIncome(resolved);
       expect(r.status).toBe(422);
       expect(r.json.error.code).toBe(code);
-    });
-
-    it('rejects an expense with an income category', async () => {
-      const r = await createExpense({ categoryId: ids.incomeCat });
-      expect(r.status).toBe(422);
-      expect(r.json.error.code).toBe('CATEGORY_KIND_MISMATCH');
     });
 
     it.each([
@@ -705,7 +698,6 @@ SUITE('Transactions API (TXN-01..TXN-07)', () => {
       const inc = (await createIncome()).json.data;
       expect((await edit(inc.id, { version: 1, paymentMethodId: ids.inactivePm })).json.error.code).toBe('REFERENCE_INACTIVE');
       expect((await edit(inc.id, { version: 1, customerId: ids.inactiveCustomer })).json.error.code).toBe('REFERENCE_INACTIVE');
-      expect((await edit(inc.id, { version: 1, categoryId: ids.expenseCat })).json.error.code).toBe('CATEGORY_KIND_MISMATCH');
       expect((await edit(inc.id, { version: 1, discountAmount: '9999.00' })).json.error.code).toBe('VALIDATION_FAILED');
       expect((await edit(inc.id, { version: 1, customerId: randomUUID() })).status).toBe(422);
       // clearing optional references is allowed; unit cost snapshot cleared with the item

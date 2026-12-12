@@ -40,7 +40,6 @@ export interface Customer {
 export interface Category {
   id: string;
   name: string;
-  type: TransactionType;
   status: "active" | "inactive";
   sortOrder: number;
   subcategories: Subcategory[];
@@ -53,6 +52,27 @@ export interface Subcategory {
   sortOrder: number;
   status: "active" | "inactive";
 }
+
+/** A subcategory in the category detail: `removable` is false while records reference it. */
+export interface SubcategoryWithUsage extends Subcategory {
+  transactionCount: number;
+  itemCount: number;
+  removable: boolean;
+}
+
+export interface CategoryDetail extends Omit<Category, "subcategories"> {
+  subcategories: SubcategoryWithUsage[];
+  usage: {
+    transactionCount: number;
+    itemCount: number;
+    activeSubcategoryCount: number;
+    lastUsedAt: string | null;
+    /** True when nothing references the category, so it can be deleted. */
+    removable: boolean;
+  };
+}
+
+export type CategoryStatusFilter = "active" | "inactive" | "all";
 
 export interface StaffRoleRef {
   id: string;

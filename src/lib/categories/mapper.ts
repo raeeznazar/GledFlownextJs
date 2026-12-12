@@ -1,7 +1,5 @@
 import type { TEntityStatus } from '../common/constants';
 
-import type { TCategoryKind } from './constants';
-
 export interface ISubcategoryRow {
   readonly id: string;
   readonly categoryId: string;
@@ -15,7 +13,6 @@ export interface ISubcategoryRow {
 export interface ICategoryRow {
   readonly id: string;
   readonly name: string;
-  readonly kind: string;
   readonly sortOrder: number;
   readonly status: string;
   readonly createdAt: Date;
@@ -32,7 +29,6 @@ export interface INestedSubcategory {
 export interface ICategoryDto {
   readonly id: string;
   readonly name: string;
-  readonly kind: TCategoryKind;
   readonly sortOrder: number;
   readonly status: TEntityStatus;
   readonly subcategories?: readonly INestedSubcategory[];
@@ -40,14 +36,24 @@ export interface ICategoryDto {
   readonly updatedAt: string;
 }
 
+/** A subcategory as shown when editing: `removable` is false when deleting it would fail. */
+export interface ISubcategoryWithUsage extends INestedSubcategory {
+  readonly transactionCount: number;
+  readonly itemCount: number;
+  readonly removable: boolean;
+}
+
 export interface ICategoryUsageDto {
   readonly transactionCount: number;
   readonly itemCount: number;
   readonly activeSubcategoryCount: number;
   readonly lastUsedAt: string | null;
+  /** True when nothing references the category or its subcategories, so it can be deleted. */
+  readonly removable: boolean;
 }
 
-export interface ICategoryDetailDto extends ICategoryDto {
+export interface ICategoryDetailDto extends Omit<ICategoryDto, 'subcategories'> {
+  readonly subcategories: readonly ISubcategoryWithUsage[];
   readonly usage: ICategoryUsageDto;
 }
 
@@ -81,7 +87,6 @@ export const toCategoryDto = (
 ): ICategoryDto => ({
   id: row.id,
   name: row.name,
-  kind: row.kind as TCategoryKind,
   sortOrder: row.sortOrder,
   status: row.status as TEntityStatus,
   ...(subcategories ? { subcategories: subcategories.map(toNestedSubcategory) } : {}),

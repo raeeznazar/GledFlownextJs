@@ -18,9 +18,8 @@ vi.mock('@/prisma/db', () => {
 import { LOOKUP_CACHE_TTL_MS } from './constants';
 import { computeVersion, getCachedLookups, invalidateCategoryLookups } from './lookup-cache';
 
-const cat = (id: string, kind: string, sortOrder = 1): Record<string, unknown> => ({
+const cat = (id: string, sortOrder = 1): Record<string, unknown> => ({
   id,
-  kind,
   sortOrder,
   name: `Cat ${id}`,
 });
@@ -28,7 +27,7 @@ const cat = (id: string, kind: string, sortOrder = 1): Record<string, unknown> =
 beforeEach(() => {
   vi.useFakeTimers();
   invalidateCategoryLookups();
-  h.categories.mockReset().mockResolvedValue([cat('a', 'income'), cat('b', 'expense')]);
+  h.categories.mockReset().mockResolvedValue([cat('a'), cat('b', 2)]);
   h.subcategories
     .mockReset()
     .mockResolvedValue([{ id: 's1', categoryId: 'a', name: 'Sub', sortOrder: 1 }]);
@@ -36,11 +35,10 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe('lookup cache', () => {
-  it('builds the tree by kind with nested subcategories', async () => {
+  it('builds a flat tree with nested subcategories', async () => {
     const { categories, version } = await getCachedLookups();
-    expect(categories.income.map(c => c.id)).toEqual(['a']);
-    expect(categories.expense.map(c => c.id)).toEqual(['b']);
-    expect(categories.income[0]?.subcategories).toEqual([{ id: 's1', name: 'Sub', sortOrder: 1 }]);
+    expect(categories.map(c => c.id)).toEqual(['a', 'b']);
+    expect(categories[0]?.subcategories).toEqual([{ id: 's1', name: 'Sub', sortOrder: 1 }]);
     expect(version).toMatch(/^lk_[0-9a-f]{16}$/);
   });
 
@@ -61,11 +59,9 @@ describe('lookup cache', () => {
     invalidateCategoryLookups();
     expect((await getCachedLookups()).version).toBe(first);
     invalidateCategoryLookups();
-    h.categories.mockResolvedValue([cat('a', 'income'), cat('c', 'income', 2)]);
+    h.categories.mockResolvedValue([cat('a'), cat('c', 2)]);
     expect((await getCachedLookups()).version).not.toBe(first);
-    expect(computeVersion({ income: [], expense: [] })).toBe(
-      computeVersion({ income: [], expense: [] }),
-    );
+    expect(computeVersion([])).toBe(computeVersion([]));
   });
 
   it('does not store a rebuild that finished after an invalidation', async () => {
@@ -74,9 +70,9 @@ describe('lookup cache', () => {
     const stale = getCachedLookups();
     await vi.advanceTimersByTimeAsync(0);
     invalidateCategoryLookups();
-    release([cat('old', 'income')]);
+    release([cat('old')]);
     await stale;
-    h.categories.mockResolvedValue([cat('new', 'income')]);
-    expect((await getCachedLookups()).categories.income[0]?.id).toBe('new');
+    h.categories.mockResolvedValue([cat('new')]);
+    expect((await getCachedLookups()).categories[0]?.id).toBe('new');
   });
 });

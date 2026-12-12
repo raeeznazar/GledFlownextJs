@@ -62,7 +62,7 @@ beforeEach(() => {
 
 describe('updateItem category revalidation', () => {
   it('does not fail when the unchanged category was deactivated later', async () => {
-    h.findCategoryForUpdate.mockResolvedValue({ id: CAT, status: 'inactive', kind: 'income' });
+    h.findCategoryForUpdate.mockResolvedValue({ id: CAT, status: 'inactive' });
     await expect(updateItem(audit, 'i1', { categoryId: CAT, defaultPrice: '12.00' })).resolves
       .toBeDefined();
     expect(h.findCategoryForUpdate).not.toHaveBeenCalled();
@@ -70,17 +70,13 @@ describe('updateItem category revalidation', () => {
   });
 
   it('validates the new category when it changes (inactive -> 409)', async () => {
-    h.findCategoryForUpdate.mockResolvedValue({ id: CAT2, status: 'inactive', kind: 'income' });
+    h.findCategoryForUpdate.mockResolvedValue({ id: CAT2, status: 'inactive' });
     await expect(updateItem(audit, 'i1', { categoryId: CAT2 })).rejects.toMatchObject({
       status: 409,
     });
   });
 
-  it('rejects a changed category of the wrong kind (422) and a missing one (404)', async () => {
-    h.findCategoryForUpdate.mockResolvedValueOnce({ id: CAT2, status: 'active', kind: 'expense' });
-    await expect(updateItem(audit, 'i1', { categoryId: CAT2 })).rejects.toMatchObject({
-      status: 422,
-    });
+  it('rejects a changed category that does not exist (404)', async () => {
     h.findCategoryForUpdate.mockResolvedValueOnce(null);
     await expect(updateItem(audit, 'i1', { categoryId: CAT2 })).rejects.toMatchObject({
       status: 404,
@@ -89,7 +85,7 @@ describe('updateItem category revalidation', () => {
 
   it('refuses to move category while keeping the old subcategory', async () => {
     h.lockItem.mockResolvedValue(item({ subcategoryId: SUB }));
-    h.findCategoryForUpdate.mockResolvedValue({ id: CAT2, status: 'active', kind: 'income' });
+    h.findCategoryForUpdate.mockResolvedValue({ id: CAT2, status: 'active' });
     await expect(updateItem(audit, 'i1', { categoryId: CAT2 })).rejects.toMatchObject({
       code: 'SUBCATEGORY_CATEGORY_MISMATCH',
     });

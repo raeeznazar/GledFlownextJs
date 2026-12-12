@@ -28,7 +28,7 @@ export function AddTransactionModal({ open, onClose }: { open: boolean; onClose:
   const [kind, setKind] = useState<EntryKind>("income");
   const effectiveType: TransactionType = kind === "income" ? "income" : "expense";
 
-  const { data: categories } = useCategories(effectiveType);
+  const { data: categories } = useCategories();
   const { data: customersPage } = useCustomers({ limit: 100 });
 
   const [categoryId, setCategoryId] = useState("");

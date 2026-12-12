@@ -28,6 +28,7 @@ export const AuditAction = {
   Refund: 'refund',
   Deactivate: 'deactivate',
   Reactivate: 'reactivate',
+  Delete: 'delete',
   PermissionsChange: 'permissions_change',
   Login: 'login',
   LoginFailed: 'login_failed',
@@ -101,6 +102,7 @@ export const ACTION_CODES: Record<TAuditAction, readonly string[]> = {
     'item.reactivated',
     'customer.reactivated',
   ],
+  delete: ['category.deleted', 'subcategory.deleted'],
   permissions_change: ['user.permissions_update', 'user.role_change'],
   login: ['auth.login'],
   // Not written by the auth module yet; kept so the filter is valid and forward compatible.

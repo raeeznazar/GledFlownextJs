@@ -49,7 +49,6 @@ SUITE('Items API (ITM-01..06)', () => {
   let adminId = '';
   let staff = '';
   let income = { id: '' };
-  let expense = { id: '' };
   let otherIncome = { id: '' };
   let sub = { id: '' };
   let otherSub = { id: '' };
@@ -96,9 +95,8 @@ SUITE('Items API (ITM-01..06)', () => {
     [admin, adminId] = await makeUser('Admin');
     [staff] = await makeUser('Staff');
     const orm = db.orm.public;
-    income = await orm.Category.create({ name: n('ItemsInc'), kind: 'income', sortOrder: 1 });
-    otherIncome = await orm.Category.create({ name: n('ItemsInc2'), kind: 'income', sortOrder: 2 });
-    expense = await orm.Category.create({ name: n('ItemsExp'), kind: 'expense', sortOrder: 3 });
+    income = await orm.Category.create({ name: n('ItemsInc'), sortOrder: 1 });
+    otherIncome = await orm.Category.create({ name: n('ItemsInc2'), sortOrder: 2 });
     sub = await orm.Subcategory.create({ categoryId: income.id, name: n('SubA'), sortOrder: 1 });
     otherSub = await orm.Subcategory.create({ categoryId: otherIncome.id, name: n('SubB'), sortOrder: 1 });
     paymentMethodId = (await orm.PaymentMethod.create({ name: n('PM'), code: `pm_${tag.replace(/[^a-z0-9]/gi, '').toLowerCase()}` })).id;
@@ -173,9 +171,7 @@ SUITE('Items API (ITM-01..06)', () => {
     it('validates category and subcategory', async () => {
       const missing = await post(body({ name: n('C1'), categoryId: randomUUID() }));
       expect([missing.status, missing.json.error.code]).toEqual([404, 'CATEGORY_NOT_FOUND']);
-      const exp = await post(body({ name: n('C2'), categoryId: expense.id }));
-      expect([exp.status, exp.json.error.code]).toEqual([422, 'CATEGORY_KIND_MISMATCH']);
-      const dead = await db.orm.public.Category.create({ name: n('Dead'), kind: 'income', sortOrder: 9, status: 'inactive' });
+      const dead = await db.orm.public.Category.create({ name: n('Dead'), sortOrder: 9, status: 'inactive' });
       const inactive = await post(body({ name: n('C3'), categoryId: dead.id }));
       expect([inactive.status, inactive.json.error.code]).toEqual([409, 'CATEGORY_INACTIVE']);
       const noSub = await post(body({ name: n('S1'), subcategoryId: randomUUID() }));
@@ -314,15 +310,13 @@ SUITE('Items API (ITM-01..06)', () => {
       expect((await edit(item.id, { defaultPrice: '-5' })).status).toBe(422);
       const dup = await edit(item.id, { name: other.name.toUpperCase() });
       expect([dup.status, dup.json.error.code]).toEqual([409, 'ITEM_NAME_TAKEN']);
-      const exp = await edit(item.id, { categoryId: expense.id });
-      expect([exp.status, exp.json.error.code]).toEqual([422, 'CATEGORY_KIND_MISMATCH']);
       const wrong = await edit(item.id, { subcategoryId: otherSub.id });
       expect([wrong.status, wrong.json.error.code]).toEqual([422, 'SUBCATEGORY_CATEGORY_MISMATCH']);
       const ghost = await edit(item.id, { categoryId: randomUUID() });
       expect([ghost.status, ghost.json.error.code]).toEqual([404, 'CATEGORY_NOT_FOUND']);
       const missing = await edit(randomUUID(), { name: n('Ghost') });
       expect([missing.status, missing.json.error.code]).toEqual([404, 'ITEM_NOT_FOUND']);
-      const dead = await db.orm.public.Category.create({ name: n('DeadEdit'), kind: 'income', sortOrder: 8, status: 'inactive' });
+      const dead = await db.orm.public.Category.create({ name: n('DeadEdit'), sortOrder: 8, status: 'inactive' });
       expect((await edit(item.id, { categoryId: dead.id })).json.error.code).toBe('CATEGORY_INACTIVE');
       // Renaming to the same name with different case is allowed for the same item.
       expect((await edit(item.id, { name: item.name.toUpperCase() })).status).toBe(200);
@@ -367,8 +361,8 @@ SUITE('Items API (ITM-01..06)', () => {
       const q = `&search=${encodeURIComponent(n('Toggle2'))}`;
       expect((await search(`?${q}`)).json.data).toHaveLength(1);
     });
-    it('refuses to reactivate under an inactive category, an inactive subcategory or an expense category', async () => {
-      const cat = await db.orm.public.Category.create({ name: n('Tmp cat'), kind: 'income', sortOrder: 20 });
+    it('refuses to reactivate under an inactive category, or an inactive subcategory', async () => {
+      const cat = await db.orm.public.Category.create({ name: n('Tmp cat'), sortOrder: 20 });
       const tmpSub = await db.orm.public.Subcategory.create({ categoryId: cat.id, name: n('Tmp sub'), sortOrder: 1 });
       const item = await make('React', { categoryId: cat.id, subcategoryId: tmpSub.id });
       await off(item.id);
@@ -381,17 +375,14 @@ SUITE('Items API (ITM-01..06)', () => {
       await db.orm.public.Category.where({ id: cat.id }).update({ status: 'inactive' });
       const catBlocked = await on(item.id);
       expect([catBlocked.status, catBlocked.json.error.code]).toEqual([409, 'CATEGORY_INACTIVE']);
-      await db.orm.public.Category.where({ id: cat.id }).update({ status: 'active', kind: 'expense' });
-      const kind = await on(item.id);
-      expect([kind.status, kind.json.error.code]).toEqual([422, 'CATEGORY_KIND_MISMATCH']);
-      await db.orm.public.Category.where({ id: cat.id }).update({ kind: 'income' });
+      await db.orm.public.Category.where({ id: cat.id }).update({ status: 'active' });
       expect((await on(item.id)).status).toBe(200);
     });
   });
 
   describe('referential integrity', () => {
     it('never deletes: the category FK is RESTRICT', async () => {
-      const cat = await db.orm.public.Category.create({ name: n('Restrict'), kind: 'income', sortOrder: 30 });
+      const cat = await db.orm.public.Category.create({ name: n('Restrict'), sortOrder: 30 });
       await make('Held', { categoryId: cat.id });
       await expect(db.orm.public.Category.where({ id: cat.id }).delete()).rejects.toBeTruthy();
       expect(await db.orm.public.Item.where({ categoryId: cat.id }).first()).not.toBeNull();

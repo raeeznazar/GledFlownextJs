@@ -72,7 +72,6 @@ export const ErrorCode = {
   IdempotencyKeyRequired: 'IDEMPOTENCY_KEY_REQUIRED',
   IdempotencyKeyReused: 'IDEMPOTENCY_KEY_REUSED',
   UseRefundEndpoint: 'USE_REFUND_ENDPOINT',
-  CategoryKindMismatch: 'CATEGORY_KIND_MISMATCH',
   SubcategoryNotInCategory: 'SUBCATEGORY_NOT_IN_CATEGORY',
   ReferenceInactive: 'REFERENCE_INACTIVE',
   TransactionNotFound: 'TRANSACTION_NOT_FOUND',

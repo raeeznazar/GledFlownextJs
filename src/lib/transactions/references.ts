@@ -1,4 +1,3 @@
-import type { TCategoryKind } from '../categories/constants';
 import { EntityStatus } from '../common/constants';
 import type { TOrmHost } from '../common/db-helpers';
 import { ApiError, validationFailed, type IFieldError } from '../common/errors';
@@ -51,7 +50,6 @@ const inactive = (field: string, label: string): ApiError =>
 
 /**
  * Validates the master-data references of an income/expense (spec TXN-02 rules).
- * `expectedKind` is the category kind required by the transaction type.
  *
  * The independent lookups run together, and each row is read with `FOR SHARE`: a concurrent
  * deactivation (an UPDATE) must wait for this transaction to finish, and one that already
@@ -61,7 +59,6 @@ const inactive = (field: string, label: string): ApiError =>
 export async function validateReferences(
   host: TOrmHost,
   input: IReferenceInput,
-  expectedKind: TCategoryKind,
   active: IActiveChecks,
 ): Promise<IResolvedReferences> {
   const orm = host.orm.public;
@@ -80,20 +77,6 @@ export async function validateReferences(
 
   if (!category) {
     throw missing('categoryId', 'Category');
-  }
-  if (category.kind !== expectedKind) {
-    throw new ApiError(
-      422,
-      ErrorCode.CategoryKindMismatch,
-      `This category cannot be used for ${expectedKind} transactions.`,
-      [
-        {
-          field: 'categoryId',
-          code: DetailCode.Mismatch,
-          message: `Choose an ${expectedKind} category.`,
-        },
-      ],
-    );
   }
   if (active.category && category.status !== EntityStatus.Active) {
     throw inactive('categoryId', 'Category');

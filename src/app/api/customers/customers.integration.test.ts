@@ -127,7 +127,7 @@ SUITE('Customers API (CUS-01..CUS-06)', () => {
     [admin, adminId] = await makeUser('Admin');
     [staff, staffId] = await makeUser('Staff');
     paymentMethodId = (await db.orm.public.PaymentMethod.create({ name: n('PM'), code: `pm_${tag.replace(/[^a-z0-9]/gi, '').toLowerCase()}` })).id;
-    categoryId = (await db.orm.public.Category.create({ name: n('Cat'), kind: 'income' })).id;
+    categoryId = (await db.orm.public.Category.create({ name: n('Cat') })).id;
   });
 
   describe('authorization', () => {

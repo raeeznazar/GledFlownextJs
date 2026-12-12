@@ -18,7 +18,7 @@ import type {
 } from '@prisma/orm-postgres/contract-types';
 
 export type StorageHash =
-  StorageHashBase<'d89cc69ab6633d0bef4ce4afbda2d11a1e90c4b3cc8e444b07162b05481f6b4c'>;
+  StorageHashBase<'b0ae0ba5831aae2d8be0d4bb1d12213e371a611dff1e00c3cbe6be043992b4dd'>;
 export type ExecutionHash =
   ExecutionHashBase<'7de859699d2a8bee543301f1d5e30309c493bc6203d0cf19063f77a798fa77e1'>;
 export type ProfileHash =
@@ -274,10 +274,6 @@ type FieldTypeOverrides = {
   readonly public: {
     readonly models: {
       readonly Category: {
-        readonly kind: {
-          readonly output: 'income' | 'expense';
-          readonly input: 'income' | 'expense';
-        };
         readonly status: {
           readonly output: 'active' | 'inactive';
           readonly input: 'active' | 'inactive';
@@ -380,10 +376,6 @@ export type FieldInputTypes = FieldTypesFromDomain<
 type ColumnTypeOverrides = {
   readonly public: {
     readonly categories: {
-      readonly kind: {
-        readonly output: 'income' | 'expense';
-        readonly input: 'income' | 'expense';
-      };
       readonly status: {
         readonly output: 'active' | 'inactive';
         readonly input: 'active' | 'inactive';
@@ -514,7 +506,6 @@ export namespace Models {
     createdAt: FieldOutputTypes['public']['Category']['createdAt'];
     createdById: FieldOutputTypes['public']['Category']['createdById'];
     id: FieldOutputTypes['public']['Category']['id'];
-    kind: FieldOutputTypes['public']['Category']['kind'];
     name: FieldOutputTypes['public']['Category']['name'];
     sortOrder: FieldOutputTypes['public']['Category']['sortOrder'];
     status: FieldOutputTypes['public']['Category']['status'];
@@ -1126,12 +1117,6 @@ type ContractBase = Omit<
                   readonly nullable: false;
                   readonly many: false;
                 };
-                readonly kind: {
-                  readonly dataType: 'pg/text';
-                  readonly codecId: 'pg/text@1';
-                  readonly nullable: false;
-                  readonly many: false;
-                };
                 readonly name: {
                   readonly dataType: 'pg/varchar';
                   readonly codecId: 'sql/varchar@1';
@@ -1177,15 +1162,15 @@ type ContractBase = Omit<
               uniques: readonly [];
               indexes: readonly [
                 {
-                  readonly name: 'categories_kind_name_lower_unique_db7d4847';
-                  readonly prefix: 'categories_kind_name_lower_unique';
-                  readonly expression: 'kind, lower(name)';
+                  readonly name: 'categories_name_lower_unique_e40b0be1';
+                  readonly prefix: 'categories_name_lower_unique';
+                  readonly expression: 'lower(name)';
                   readonly unique: true;
                 },
                 {
-                  readonly name: 'categories_kind_status_sort_order_idx_70aac699';
-                  readonly prefix: 'categories_kind_status_sort_order_idx';
-                  readonly columns: readonly ['kind', 'status', 'sort_order'];
+                  readonly name: 'categories_status_sort_order_idx_1021e84e';
+                  readonly prefix: 'categories_status_sort_order_idx';
+                  readonly columns: readonly ['status', 'sort_order'];
                   readonly unique: false;
                 },
               ];
@@ -3185,10 +3170,6 @@ type ContractBase = Omit<
             };
           };
           readonly valueSet: {
-            readonly CategoryKind: {
-              readonly kind: 'valueSet';
-              readonly values: readonly ['income', 'expense'];
-            };
             readonly DayClosingStatus: {
               readonly kind: 'valueSet';
               readonly values: readonly ['closed'];
@@ -3520,10 +3501,6 @@ type ContractBase = Omit<
                 readonly nullable: false;
                 readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/uuid@1' };
               };
-              readonly kind: {
-                readonly nullable: false;
-                readonly type: { readonly kind: 'scalar'; readonly codecId: 'pg/text@1' };
-              };
               readonly name: {
                 readonly nullable: false;
                 readonly type: {
@@ -3592,7 +3569,6 @@ type ContractBase = Omit<
                 readonly createdAt: { readonly column: 'created_at' };
                 readonly createdById: { readonly column: 'created_by' };
                 readonly id: { readonly column: 'id' };
-                readonly kind: { readonly column: 'kind' };
                 readonly name: { readonly column: 'name' };
                 readonly sortOrder: { readonly column: 'sort_order' };
                 readonly status: { readonly column: 'status' };
@@ -5498,13 +5474,6 @@ type ContractBase = Omit<
           };
         };
         readonly enum: {
-          readonly CategoryKind: {
-            readonly codecId: 'pg/text@1';
-            readonly members: readonly [
-              { readonly name: 'income'; readonly value: 'income' },
-              { readonly name: 'expense'; readonly value: 'expense' },
-            ];
-          };
           readonly DayClosingStatus: {
             readonly codecId: 'pg/text@1';
             readonly members: readonly [{ readonly name: 'closed'; readonly value: 'closed' }];
@@ -5578,10 +5547,6 @@ type ContractBase = Omit<
           };
         };
         readonly enumMemberTypes?: {
-          readonly CategoryKind: readonly [
-            { readonly name: 'income'; readonly value: 'income' },
-            { readonly name: 'expense'; readonly value: 'expense' },
-          ];
           readonly DayClosingStatus: readonly [
             { readonly name: 'closed'; readonly value: 'closed' },
           ];

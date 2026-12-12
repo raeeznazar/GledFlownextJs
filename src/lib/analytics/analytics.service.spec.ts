@@ -512,32 +512,8 @@ describe('getBreakdown', () => {
     expect(repo.aggregateBreakdown).not.toHaveBeenCalled();
   });
 
-  it('rejects an income category used with type=expense', async () => {
-    repo.findCategoryRef.mockResolvedValue({ id: CATEGORY_ID, kind: 'income' });
-    const error = await rejection(
-      getBreakdown(
-        actor,
-        breakdownQuery({ type: 'expense', dimension: 'subcategory', categoryId: CATEGORY_ID }),
-        now,
-      ),
-    );
-    expect(error.details).toEqual([expect.objectContaining({ code: 'MISMATCH' })]);
-  });
-
-  it('requires an income category for type=refund', async () => {
-    repo.findCategoryRef.mockResolvedValue({ id: CATEGORY_ID, kind: 'expense' });
-    const error = await rejection(
-      getBreakdown(
-        actor,
-        breakdownQuery({ type: 'refund', dimension: 'subcategory', categoryId: CATEGORY_ID }),
-        now,
-      ),
-    );
-    expect(error.details).toEqual([expect.objectContaining({ code: 'MISMATCH' })]);
-  });
-
-  it('accepts a matching category and forwards the filter', async () => {
-    repo.findCategoryRef.mockResolvedValue({ id: CATEGORY_ID, kind: 'expense' });
+  it('accepts an existing category and forwards the filter', async () => {
+    repo.findCategoryRef.mockResolvedValue({ id: CATEGORY_ID });
     await getBreakdown(
       actor,
       breakdownQuery({ type: 'expense', dimension: 'subcategory', categoryId: CATEGORY_ID }),

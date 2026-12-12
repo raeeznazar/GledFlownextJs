@@ -400,14 +400,6 @@ export async function getBreakdown(
     if (!category) {
       throw invalidField('categoryId', 'NOT_FOUND_OR_INACTIVE', 'Category not found.');
     }
-    const expected = query.type === 'expense' ? 'expense' : 'income';
-    if (category.kind !== expected) {
-      throw invalidField(
-        'categoryId',
-        'MISMATCH',
-        `A ${expected} category is required for type=${query.type}.`,
-      );
-    }
   }
   return cachedAnalytics(
     'breakdown',
