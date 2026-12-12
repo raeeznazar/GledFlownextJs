@@ -18,19 +18,21 @@ import {
 import { SkeletonRow } from "@/components/ui/Skeleton";
 import { AddCustomerModal } from "@/components/features/customers/AddCustomerModal";
 import { useCustomers } from "@/hooks/use-customers";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { formatCurrency, formatDate } from "@/lib/utils";
 
 export default function CustomersPage() {
   const router = useRouter();
   const [page, setPage] = useState(1);
   const [q, setQ] = useState("");
+  const debouncedQ = useDebouncedValue(q);
   const [addOpen, setAddOpen] = useState(false);
   const limit = 10;
 
   const { data, isLoading, isPlaceholderData } = useCustomers({
     page,
     limit,
-    q: q || undefined,
+    q: debouncedQ || undefined,
   });
 
   return (
@@ -46,7 +48,7 @@ export default function CustomersPage() {
       />
 
       <div className="flex flex-wrap items-center gap-3">
-        <div className="w-full max-w-[280px]">
+        <div className="w-full max-w-70">
           <Input
             placeholder="Search customers…"
             leftIcon={<Search />}
@@ -59,15 +61,15 @@ export default function CustomersPage() {
         </div>
       </div>
 
-      <div className="bg-card rounded-[var(--radius-md)]">
+      <div className="bg-card rounded-md">
         <Table>
           <TableHead>
             <TableRow>
               <TableHeadCell>Name</TableHeadCell>
               <TableHeadCell>Contact</TableHeadCell>
-              <TableHeadCell className="w-[140px] text-right">Total Purchases</TableHeadCell>
-              <TableHeadCell className="w-[120px] text-right">Transactions</TableHeadCell>
-              <TableHeadCell className="w-[130px]">Last Purchase</TableHeadCell>
+              <TableHeadCell className="w-35 text-right">Total Purchases</TableHeadCell>
+              <TableHeadCell className="w-30 text-right">Transactions</TableHeadCell>
+              <TableHeadCell className="w-32.5">Last Purchase</TableHeadCell>
             </TableRow>
           </TableHead>
           <TableBody>
@@ -86,7 +88,7 @@ export default function CustomersPage() {
                   tabIndex={0}
                   role="link"
                   aria-label={`View ${c.name}'s customer details`}
-                  className="cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--ring)]"
+                  className="cursor-pointer focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
                   onClick={() => router.push(`/customers/${c.id}`)}
                   onKeyDown={(e) => {
                     if (e.key === "Enter") router.push(`/customers/${c.id}`);

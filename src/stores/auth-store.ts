@@ -19,7 +19,6 @@ interface AuthState {
   isAuthenticated: boolean;
   login: (session: AuthSessionResponse) => void;
   clearSession: () => void;
-  logout: () => void;
 }
 
 function toLegacyAuthUser(me: AuthMe): AuthUser {
@@ -55,21 +54,6 @@ export const useAuthStore = create<AuthState>()(
           user: null,
           isAuthenticated: false,
         }),
-      logout: () => {
-        set({
-          accessToken: null,
-          accessTokenExpiresAt: null,
-          me: null,
-          user: null,
-          isAuthenticated: false,
-        });
-        if (typeof window !== "undefined") {
-          void fetch("/api/auth/logout", {
-            method: "POST",
-            credentials: "same-origin",
-          }).catch(() => {});
-        }
-      },
     }),
     { name: "business-os-auth" }
   )

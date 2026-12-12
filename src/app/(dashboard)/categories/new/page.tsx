@@ -7,27 +7,13 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Label } from "@/components/ui/Label";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
-import { cn } from "@/lib/utils";
 import { useCreateCategory } from "@/hooks/use-categories";
 import type { TransactionType } from "@/types";
-
-const SWATCHES = [
-  { name: "Blue", value: "var(--brand)" },
-  { name: "Teal", value: "var(--info)" },
-  { name: "Green", value: "#15803d" },
-  { name: "Amber", value: "var(--warning)" },
-  { name: "Red", value: "var(--danger)" },
-  { name: "Orange", value: "#f97316" },
-  { name: "Purple", value: "#a855f7" },
-  { name: "Slate", value: "#64748b" },
-  { name: "Sky", value: "#0ea5e9" },
-];
 
 export default function NewCategoryPage() {
   const router = useRouter();
   const [name, setName] = useState("");
   const [type, setType] = useState<TransactionType>("income");
-  const [color, setColor] = useState(SWATCHES[0].value);
   const [error, setError] = useState("");
   const createCategory = useCreateCategory();
 
@@ -37,7 +23,7 @@ export default function NewCategoryPage() {
       return;
     }
     createCategory.mutate(
-      { name: name.trim(), type, color },
+      { name: name.trim(), type },
       { onSuccess: () => router.push("/categories") }
     );
   };
@@ -83,26 +69,6 @@ export default function NewCategoryPage() {
               { value: "expense", label: "Expense" },
             ]}
           />
-        </div>
-
-        <div className="flex flex-col gap-3">
-          <Label>Color</Label>
-          <div className="flex flex-wrap gap-2">
-            {SWATCHES.map((swatch) => (
-              <button
-                key={swatch.name}
-                type="button"
-                aria-label={`Select color ${swatch.name}`}
-                aria-pressed={color === swatch.value}
-                onClick={() => setColor(swatch.value)}
-                className={cn(
-                  "flex size-8 items-center justify-center rounded-full ring-offset-2 ring-offset-card transition-shadow",
-                  color === swatch.value && "ring-2 ring-ink"
-                )}
-                style={{ backgroundColor: swatch.value }}
-              />
-            ))}
-          </div>
         </div>
 
         <div className="h-px w-full bg-border" />

@@ -7,6 +7,10 @@ import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
+import {
+  DateRangePicker,
+  type DayRange,
+} from "@/components/ui/DateRangePicker";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import {
   Table,
@@ -18,16 +22,37 @@ import {
 } from "@/components/ui/Table";
 import { SkeletonRow } from "@/components/ui/Skeleton";
 import { AddTransactionModal } from "@/components/features/transactions/AddTransactionModal";
-import { useTransactions, useDeleteTransaction } from "@/hooks/use-transactions";
+import {
+  useTransactions,
+  useDeleteTransaction,
+} from "@/hooks/use-transactions";
 import { useCategories } from "@/hooks/use-categories";
+import { useDebouncedValue } from "@/hooks/use-debounced-value";
 import { formatCurrency, formatDate } from "@/lib/utils";
-import type { Transaction, TransactionType } from "@/types";
+import type { Transaction, TransactionStatus, TransactionType } from "@/types";
+
+const STATUS_LABEL: Record<TransactionStatus, string> = {
+  completed: "Completed",
+  partially_refunded: "Partially refunded",
+  refunded: "Refunded",
+  cancelled: "Cancelled",
+};
+
+const STATUS_TONE: Record<TransactionStatus, "success" | "warning" | "danger"> = {
+  completed: "success",
+  partially_refunded: "warning",
+  refunded: "warning",
+  cancelled: "danger",
+};
 
 export default function TransactionsPage() {
   const [page, setPage] = useState(1);
   const [q, setQ] = useState("");
+  const debouncedQ = useDebouncedValue(q);
   const [type, setType] = useState<TransactionType | "">("");
   const [categoryId, setCategoryId] = useState("");
+  const [status, setStatus] = useState<TransactionStatus | "">("");
+  const [range, setRange] = useState<DayRange>({});
   const [addOpen, setAddOpen] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<Transaction | null>(null);
   const limit = 10;
@@ -35,9 +60,12 @@ export default function TransactionsPage() {
   const { data, isLoading, isPlaceholderData } = useTransactions({
     page,
     limit,
-    q: q || undefined,
+    q: debouncedQ || undefined,
     type: type || undefined,
     categoryId: categoryId || undefined,
+    status: status || undefined,
+    dateFrom: range.from,
+    dateTo: range.to,
   });
   const { data: categories } = useCategories();
   const deleteTransaction = useDeleteTransaction();
@@ -55,32 +83,62 @@ export default function TransactionsPage() {
       />
 
       <div className="flex flex-wrap items-center gap-3">
-        <Select
-          value={type}
-          onChange={(e) => {
-            setType(e.target.value as TransactionType | "");
+        <div className="w-44">
+          <Select
+            value={type}
+            onChange={(e) => {
+              setType(e.target.value as TransactionType | "");
+              setPage(1);
+            }}
+            placeholder="Type: All"
+            options={[
+              { value: "", label: "Type: All" },
+              { value: "income", label: "Income" },
+              { value: "expense", label: "Expense" },
+            ]}
+          />
+        </div>
+        <div className="w-52">
+          <Select
+            value={categoryId}
+            onChange={(e) => {
+              setCategoryId(e.target.value);
+              setPage(1);
+            }}
+            placeholder="Category: All"
+            options={[
+              { value: "", label: "Category: All" },
+              ...(categories ?? []).map((c) => ({
+                value: c.id,
+                label: c.name,
+              })),
+            ]}
+          />
+        </div>
+        <div className="w-48">
+          <Select
+            value={status}
+            onChange={(e) => {
+              setStatus(e.target.value as TransactionStatus | "");
+              setPage(1);
+            }}
+            placeholder="Status: All"
+            options={[
+              { value: "", label: "Status: All" },
+              ...Object.entries(STATUS_LABEL).map(([value, label]) => ({
+                value,
+                label,
+              })),
+            ]}
+          />
+        </div>
+        <DateRangePicker
+          className="w-64"
+          value={range}
+          onChange={(next) => {
+            setRange(next);
             setPage(1);
           }}
-          placeholder="Type: All"
-          className="w-auto"
-          options={[
-            { value: "", label: "Type: All" },
-            { value: "income", label: "Income" },
-            { value: "expense", label: "Expense" },
-          ]}
-        />
-        <Select
-          value={categoryId}
-          onChange={(e) => {
-            setCategoryId(e.target.value);
-            setPage(1);
-          }}
-          placeholder="Category: All"
-          className="w-auto"
-          options={[
-            { value: "", label: "Category: All" },
-            ...(categories ?? []).map((c) => ({ value: c.id, label: c.name })),
-          ]}
         />
         <div className="ml-auto w-full max-w-[260px]">
           <Input
@@ -104,7 +162,10 @@ export default function TransactionsPage() {
               <TableHeadCell>Customer</TableHeadCell>
               <TableHeadCell>Category</TableHeadCell>
               <TableHeadCell className="w-[110px]">Type</TableHeadCell>
-              <TableHeadCell className="w-[120px] text-right">Amount</TableHeadCell>
+              <TableHeadCell className="w-[150px]">Status</TableHeadCell>
+              <TableHeadCell className="w-[120px] text-right">
+                Amount
+              </TableHeadCell>
               <TableHeadCell className="w-[60px]" />
             </TableRow>
           </TableHead>
@@ -112,8 +173,8 @@ export default function TransactionsPage() {
             {isLoading ? (
               Array.from({ length: 6 }).map((_, i) => (
                 <tr key={i}>
-                  <td colSpan={7}>
-                    <SkeletonRow cols={7} />
+                  <td colSpan={8}>
+                    <SkeletonRow cols={8} />
                   </td>
                 </tr>
               ))
@@ -121,13 +182,26 @@ export default function TransactionsPage() {
               data.items.map((t) => (
                 <TableRow key={t.id}>
                   <TableCell className="text-ink-muted">{t.time}</TableCell>
-                  <TableCell className="text-ink-muted">{formatDate(t.date)}</TableCell>
-                  <TableCell className="font-semibold">{t.customerName}</TableCell>
-                  <TableCell className="text-ink-muted">{t.categoryName}</TableCell>
+                  <TableCell className="text-ink-muted">
+                    {formatDate(t.date)}
+                  </TableCell>
+                  <TableCell className="font-semibold">
+                    {t.customerName}
+                  </TableCell>
+                  <TableCell className="text-ink-muted">
+                    {t.categoryName}
+                  </TableCell>
                   <TableCell>
                     <Badge tone={t.type === "income" ? "success" : "warning"}>
                       {t.type === "income" ? "Income" : "Expense"}
                     </Badge>
+                  </TableCell>
+                  <TableCell>
+                    {t.status && (
+                      <Badge tone={STATUS_TONE[t.status]}>
+                        {STATUS_LABEL[t.status]}
+                      </Badge>
+                    )}
                   </TableCell>
                   <TableCell className="text-right font-semibold">
                     {formatCurrency(t.amount)}
@@ -145,7 +219,10 @@ export default function TransactionsPage() {
               ))
             ) : (
               <TableRow>
-                <TableCell colSpan={7} className="py-10 text-center text-ink-muted">
+                <TableCell
+                  colSpan={8}
+                  className="py-10 text-center text-ink-muted"
+                >
                   No transactions match your filters.
                 </TableCell>
               </TableRow>
@@ -157,7 +234,8 @@ export default function TransactionsPage() {
       {data && data.total > 0 && (
         <div className="flex items-center justify-between">
           <p className="text-body-sm text-ink-muted">
-            Showing {(page - 1) * limit + 1}–{Math.min(page * limit, data.total)} of {data.total}
+            Showing {(page - 1) * limit + 1}–
+            {Math.min(page * limit, data.total)} of {data.total}
           </p>
           <div className="flex gap-2">
             <Button
@@ -196,7 +274,9 @@ export default function TransactionsPage() {
         onClose={() => setPendingDelete(null)}
         onConfirm={() => {
           if (!pendingDelete) return;
-          deleteTransaction.mutate(pendingDelete.id, { onSuccess: () => setPendingDelete(null) });
+          deleteTransaction.mutate(pendingDelete.id, {
+            onSuccess: () => setPendingDelete(null),
+          });
         }}
       />
     </>

@@ -83,7 +83,11 @@ export default function LoginPage() {
                   width={1600}
                   height={630}
                   priority
+<<<<<<< Updated upstream
                   className="h-18 w-auto self-start dark:rounded-md dark:bg-white dark:px-2"
+=======
+                  className="h-12 w-auto self-start dark:rounded-md dark:bg-white dark:px-2"
+>>>>>>> Stashed changes
                 />
                 <div className="flex flex-col gap-2">
                   <h1 className="text-[32px] font-semibold leading-10 tracking-tight text-ink">

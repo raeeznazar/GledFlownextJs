@@ -47,7 +47,7 @@ export default function CategoriesPage() {
             <TableRow>
               <TableHeadCell>Category</TableHeadCell>
               <TableHeadCell className="w-[140px]">Type</TableHeadCell>
-              <TableHeadCell className="w-[140px]">Transactions</TableHeadCell>
+              <TableHeadCell className="w-[140px]">Subcategories</TableHeadCell>
               <TableHeadCell className="w-[160px]">Created</TableHeadCell>
               <TableHeadCell className="w-[80px] text-right">Actions</TableHeadCell>
             </TableRow>
@@ -66,11 +66,6 @@ export default function CategoriesPage() {
                 <TableRow key={c.id}>
                   <TableCell>
                     <div className="flex items-center gap-2.5">
-                      <span
-                        className="size-2.5 rounded-full shrink-0"
-                        style={{ backgroundColor: c.color }}
-                        aria-hidden
-                      />
                       <span className="font-semibold">{c.name}</span>
                     </div>
                   </TableCell>
@@ -79,7 +74,7 @@ export default function CategoriesPage() {
                       {c.type === "income" ? "Income" : "Expense"}
                     </Badge>
                   </TableCell>
-                  <TableCell className="text-ink-muted">{c.transactionCount}</TableCell>
+                  <TableCell className="text-ink-muted">{c.subcategories.length}</TableCell>
                   <TableCell className="text-ink-muted">{formatDate(c.createdAt)}</TableCell>
                   <TableCell>
                     <div className="flex justify-end">

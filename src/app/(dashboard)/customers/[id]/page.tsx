@@ -16,12 +16,15 @@ import {
 } from "@/components/ui/Table";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { useCustomer } from "@/hooks/use-customers";
+import { useTransactions } from "@/hooks/use-transactions";
 import { formatCurrency, formatDate } from "@/lib/utils";
 
 export default function CustomerDetailsPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const { data: customer, isLoading } = useCustomer(params.id);
+  const { data: history } = useTransactions({ customerId: params.id, limit: 20 });
+  const orders = history?.items ?? [];
 
   if (isLoading) {
     return (
@@ -109,7 +112,7 @@ export default function CustomerDetailsPage() {
           </div>
           <div className="flex flex-col gap-1">
             <p className="text-caption font-medium uppercase tracking-wider text-ink-muted">Customer Since</p>
-            <p className="text-body-sm font-medium text-ink">{formatDate(customer.createdAt)}</p>
+            <p className="text-body-sm font-medium text-ink">{customer.createdAt ? formatDate(customer.createdAt) : "—"}</p>
           </div>
         </CardContent>
       </Card>
@@ -127,8 +130,8 @@ export default function CustomerDetailsPage() {
               </TableRow>
             </TableHead>
             <TableBody>
-              {customer.orders.length ? (
-                customer.orders.map((t) => (
+              {orders.length ? (
+                orders.map((t) => (
                   <TableRow key={t.id}>
                     <TableCell className="text-ink-muted">{formatDate(t.date)}</TableCell>
                     <TableCell className="font-semibold">{t.categoryName}</TableCell>

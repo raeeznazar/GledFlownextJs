@@ -29,12 +29,38 @@ function PermissionsDrawerBody({ member, onClose }: PermissionsDrawerProps) {
   const permissionsQuery = useUserPermissions(member?.id);
   const isLoading = catalogQuery.isLoading || permissionsQuery.isLoading;
   const isError = catalogQuery.isError || permissionsQuery.isError;
+  const save = useSaveUserPermissions();
+  // null until the user edits: the server's effective permissions are the starting point.
+  const [edited, setEdited] = useState<string[] | null>(null);
+  const view = permissionsQuery.data;
+  const modules = catalogQuery.data;
+  const selected = edited ?? view?.effective ?? [];
+
+  const handleSave = () => {
+    if (!member || !view) return;
+    save.mutate(
+      { id: member.id, permissions: selected, permissionsVersion: view.permissionsVersion },
+      { onSuccess: onClose },
+    );
+  };
 
   return (
     <Drawer
       open={Boolean(member)}
       onClose={onClose}
       title={member ? `Permissions — ${member.name}` : 'Permissions'}
+      footer={
+        member && view && modules ? (
+          <>
+            <Button variant="outline" className="flex-1" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button className="flex-1" loading={save.isPending} onClick={handleSave}>
+              Save Permissions
+            </Button>
+          </>
+        ) : undefined
+      }
     >
       {member && isLoading && <Skeleton className="h-[240px] w-full" />}
       {member && isError && (
@@ -52,12 +78,13 @@ function PermissionsDrawerBody({ member, onClose }: PermissionsDrawerProps) {
           </Button>
         </div>
       )}
-      {member && catalogQuery.data && permissionsQuery.data && (
+      {member && modules && view && (
         <PermissionsEditor
           member={member}
-          modules={catalogQuery.data}
-          view={permissionsQuery.data}
-          onClose={onClose}
+          modules={modules}
+          view={view}
+          selected={selected}
+          onChange={setEdited}
         />
       )}
     </Drawer>
@@ -68,19 +95,11 @@ interface PermissionsEditorProps {
   member: StaffUser;
   modules: PermissionModule[];
   view: UserPermissionsView;
-  onClose: () => void;
+  selected: string[];
+  onChange: (next: string[]) => void;
 }
 
-function PermissionsEditor({ member, modules, view, onClose }: PermissionsEditorProps) {
-  const [selected, setSelected] = useState<string[]>(view.effective);
-  const save = useSaveUserPermissions();
-
-  const handleSave = () =>
-    save.mutate(
-      { id: member.id, permissions: selected, permissionsVersion: view.permissionsVersion },
-      { onSuccess: onClose },
-    );
-
+function PermissionsEditor({ member, modules, view, selected, onChange }: PermissionsEditorProps) {
   return (
     <div className="flex flex-col gap-5">
       <div className="flex items-center gap-3 border-b border-border pb-5">
@@ -103,23 +122,13 @@ function PermissionsEditor({ member, modules, view, onClose }: PermissionsEditor
                 key={permission.key}
                 checked={selected.includes(permission.key)}
                 disabled={isPermissionLocked(permission, view.role.experience)}
-                onChange={() =>
-                  setSelected(current => togglePermission(current, permission.key, modules))
-                }
+                onChange={() => onChange(togglePermission(selected, permission.key, modules))}
                 label={permission.label}
               />
             ))}
           </div>
         </div>
       ))}
-      <div className="sticky bottom-0 -mx-6 -mb-6 flex gap-3 border-t border-border bg-card p-6">
-        <Button variant="outline" className="flex-1" onClick={onClose}>
-          Cancel
-        </Button>
-        <Button className="flex-1" loading={save.isPending} onClick={handleSave}>
-          Save Permissions
-        </Button>
-      </div>
     </div>
   );
 }

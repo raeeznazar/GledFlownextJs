@@ -1,6 +1,6 @@
 import { api } from "@/services/api/axios";
 import { endpoints } from "@/services/api/endpoints";
-import type { ApiResponse, Customer, Paginated, Transaction } from "@/types";
+import type { ApiResponse, Customer, Paginated } from "@/types";
 
 export interface CustomerQuery {
   page?: number;
@@ -18,12 +18,37 @@ export interface CreateCustomerInput {
   notes?: string;
 }
 
-export async function fetchCustomers(query: CustomerQuery = {}) {
-  const { data } = await api.get<ApiResponse<Customer[]>>(endpoints.customers, {
-    params: query,
+/** Customer as returned by the API: purchase figures are nested under `stats`. */
+interface ApiCustomer extends Omit<Customer, "totalSpent" | "totalOrders" | "lastOrderAt"> {
+  email: string | null;
+  /** Omitted when the caller lacks `transaction:view_all`. */
+  stats?: {
+    totalPurchases: string;
+    transactionCount: number;
+    lastPurchaseAt: string | null;
+  };
+  notes?: string | null;
+  createdAt?: string;
+}
+
+function toCustomer({ stats, email, notes, createdAt, ...rest }: ApiCustomer): Customer {
+  return {
+    ...rest,
+    email: email ?? undefined,
+    notes: notes ?? undefined,
+    createdAt: createdAt ?? "",
+    totalSpent: Number(stats?.totalPurchases ?? 0),
+    totalOrders: stats?.transactionCount ?? 0,
+    lastOrderAt: stats?.lastPurchaseAt ?? null,
+  };
+}
+
+export async function fetchCustomers({ q, ...query }: CustomerQuery = {}) {
+  const { data } = await api.get<ApiResponse<ApiCustomer[]>>(endpoints.customers, {
+    params: { ...query, search: q },
   });
   const result: Paginated<Customer> = {
-    items: data.data,
+    items: data.data.map(toCustomer),
     page: data.meta?.page ?? 1,
     limit: data.meta?.limit ?? 10,
     total: data.meta?.total ?? data.data.length,
@@ -33,10 +58,8 @@ export async function fetchCustomers(query: CustomerQuery = {}) {
 }
 
 export async function fetchCustomer(id: string) {
-  const { data } = await api.get<ApiResponse<Customer & { orders: Transaction[] }>>(
-    endpoints.customer(id)
-  );
-  return data.data;
+  const { data } = await api.get<ApiResponse<ApiCustomer>>(endpoints.customer(id));
+  return toCustomer(data.data);
 }
 
 export async function createCustomer(input: CreateCustomerInput) {

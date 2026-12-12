@@ -53,6 +53,8 @@ src/lib/auth/           jwt, password (argon2), require-auth, require-permission
                         safe-next-path (open-redirect-safe `next`)
 src/prisma/             contract.prisma (source of truth), db.ts, seed*.ts, sql/
 src/components, hooks, services, stores   React UI: TanStack Query hooks -> axios services
+                        shadcn (components.json, base-nova) is installed for new primitives; `npx shadcn add <x>`
+                        overwrites ui/Button.tsx and writes `from "cn"` imports: restore Button, use `@/lib/utils`
 migrations/             generated migrations; never hand-edit one that has been merged
 postman/                one collection per API module; update it when an endpoint changes
 ```

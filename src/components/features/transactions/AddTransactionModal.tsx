@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { Checkbox } from "@/components/ui/Checkbox";
+import { DatePicker } from "@/components/ui/DatePicker";
 import { Label } from "@/components/ui/Label";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { formatCurrency } from "@/lib/utils";
@@ -204,7 +205,7 @@ export function AddTransactionModal({ open, onClose }: { open: boolean; onClose:
 
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="txn-date">Date</Label>
-          <Input id="txn-date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          <DatePicker id="txn-date" value={date} onChange={setDate} />
         </div>
 
         <div className="flex flex-col gap-1.5">

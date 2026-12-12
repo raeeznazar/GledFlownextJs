@@ -1,5 +1,12 @@
 export type TransactionType = "income" | "expense";
 
+/** Transaction lifecycle status (TXN-01 `status`). */
+export type TransactionStatus =
+  | "completed"
+  | "partially_refunded"
+  | "refunded"
+  | "cancelled";
+
 export interface Transaction {
   id: string;
   date: string; // ISO
@@ -9,6 +16,7 @@ export interface Transaction {
   categoryId: string;
   categoryName: string;
   type: TransactionType;
+  status?: TransactionStatus;
   amount: number;
   note?: string;
   createdAt: string;
@@ -33,9 +41,17 @@ export interface Category {
   id: string;
   name: string;
   type: TransactionType;
-  color: string;
-  transactionCount: number;
+  status: "active" | "inactive";
+  sortOrder: number;
+  subcategories: Subcategory[];
   createdAt: string;
+}
+
+export interface Subcategory {
+  id: string;
+  name: string;
+  sortOrder: number;
+  status: "active" | "inactive";
 }
 
 export interface StaffRoleRef {

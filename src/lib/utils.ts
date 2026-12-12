@@ -1,5 +1,11 @@
 import { clsx, type ClassValue } from "clsx";
-import { twMerge } from "tailwind-merge";
+import { extendTailwindMerge } from "tailwind-merge";
+
+// `text-button` is a custom font-size token (globals.css). Without registering it,
+// twMerge reads it as a text colour and drops colour classes such as `text-white`.
+const twMerge = extendTailwindMerge({
+  extend: { classGroups: { "font-size": [{ text: ["button"] }] } },
+});
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));

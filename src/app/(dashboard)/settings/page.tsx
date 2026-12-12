@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { Building2, LogOut, Moon } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { ComingSoon } from "@/components/layout/ComingSoon";
@@ -9,16 +8,12 @@ import { Badge } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
+import { useLogout } from "@/hooks/use-logout";
 import { useAuthStore } from "@/stores/auth-store";
 
 export default function SettingsPage() {
-  const router = useRouter();
-  const { user, logout } = useAuthStore();
-
-  const handleLogout = () => {
-    logout();
-    router.push("/login");
-  };
+  const user = useAuthStore((s) => s.user);
+  const { logout, isLoggingOut } = useLogout();
 
   return (
     <div className="flex flex-1 flex-col gap-6">
@@ -71,7 +66,7 @@ export default function SettingsPage() {
         </CardHeader>
         <CardContent className="flex items-center justify-between">
           <p className="text-body-sm text-ink-muted">Sign out of Gled Flow on this device.</p>
-          <Button variant="outline" leftIcon={<LogOut className="size-4" />} onClick={handleLogout}>
+          <Button variant="outline" leftIcon={<LogOut className="size-4" />} onClick={logout} disabled={isLoggingOut}>
             Log out
           </Button>
         </CardContent>

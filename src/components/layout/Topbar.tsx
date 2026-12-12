@@ -6,12 +6,13 @@ import { ThemeToggle } from "@/components/layout/ThemeToggle";
 import { Avatar } from "@/components/ui/Avatar";
 import { Dropdown } from "@/components/ui/Dropdown";
 import { Input } from "@/components/ui/Input";
+import { useLogout } from "@/hooks/use-logout";
 import { useAuthStore } from "@/stores/auth-store";
 
 export function Topbar({ onOpenMobileNav }: { onOpenMobileNav: () => void }) {
   const router = useRouter();
   const user = useAuthStore((s) => s.user);
-  const logout = useAuthStore((s) => s.logout);
+  const { logout } = useLogout();
 
   return (
     <header className="flex h-16 shrink-0 items-center gap-3 border-b border-border bg-surface-0 px-4 lg:px-8">
