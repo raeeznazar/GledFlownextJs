@@ -152,12 +152,20 @@ export interface SalesExpensePoint {
   expenses: number;
 }
 
+/** Income by default, expense when the list is filtered to expenses only. */
+export interface TypeTotal {
+  type: TransactionType;
+  amount: string;
+}
+
 export interface Paginated<T> {
   items: T[];
   page: number;
   limit: number;
   total: number;
   totalPages: number;
+  /** Net total of what the filters match (decimal string); lists that report it only. */
+  typeTotal?: TypeTotal;
 }
 
 export interface AuthSessionUser {
@@ -212,6 +220,8 @@ export interface ApiResponse<T> {
     limit?: number;
     total?: number;
     totalPages?: number;
+    /** Transaction list only: net total of everything the filters match. */
+    typeTotal?: TypeTotal;
   };
   errors?: Record<string, string[]>;
   code?: string;

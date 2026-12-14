@@ -15,9 +15,19 @@ export const CONFIG_DEFAULTS = {
   futureToleranceMinutes: 5,
   maxTotal: '9999999999.99',
   maxCsvValues: 100,
+  importMaxRows: 500,
+  importMaxFileBytes: 2 * 1024 * 1024,
+  /** Total size a workbook may expand to once unzipped (guards against zip bombs). */
+  importMaxUncompressedBytes: 50 * 1024 * 1024,
+  /** Most master-data rows loaded per table to resolve names in an import. */
+  importLookupMaxRows: 50_000,
+  /** Most categories, subcategories and customers one import may create. */
+  importMaxNewMasterData: 100,
+  importMaxPerWindow: 10,
+  importWindowSeconds: 60,
   maxDevicesPerUser: 10,
-  /** Longest analytics date range (about three years, the same ceiling as RPT-01). */
-  analyticsMaxRangeDays: 1096,
+  /** Longest analytics date range (about five years, so the Analytics "Last 5 years" filter works). */
+  analyticsMaxRangeDays: 1830,
   reportExportMaxPerWindow: 20,
   reportExportWindowSeconds: 60,
 } as const;
@@ -54,6 +64,16 @@ export interface ITransactionConfig {
   readonly maxTotal: string;
   /** Cap on comma-separated filter values (`type=a,b,...`). */
   readonly maxCsvValues: number;
+  /** Most data rows one bulk import file may contain. */
+  readonly importMaxRows: number;
+  /** Largest accepted bulk import file, in bytes. */
+  readonly importMaxFileBytes: number;
+  readonly importMaxUncompressedBytes: number;
+  readonly importLookupMaxRows: number;
+  readonly importMaxNewMasterData: number;
+  /** Per-user limit on import requests (dry runs included) per window. */
+  readonly importMaxPerWindow: number;
+  readonly importWindowMs: number;
 }
 
 export function readTransactionConfig(env: TEnv = process.env): ITransactionConfig {
@@ -76,6 +96,35 @@ export function readTransactionConfig(env: TEnv = process.env): ITransactionConf
       ) * MINUTE_MS,
     maxTotal: decimalString(env['TRANSACTION_MAX_TOTAL'], CONFIG_DEFAULTS.maxTotal),
     maxCsvValues: positiveInteger(env['FILTER_MAX_CSV_VALUES'], CONFIG_DEFAULTS.maxCsvValues),
+    importMaxRows: positiveInteger(
+      env['TRANSACTION_IMPORT_MAX_ROWS'],
+      CONFIG_DEFAULTS.importMaxRows,
+    ),
+    importMaxFileBytes: positiveInteger(
+      env['TRANSACTION_IMPORT_MAX_FILE_BYTES'],
+      CONFIG_DEFAULTS.importMaxFileBytes,
+    ),
+    importMaxUncompressedBytes: positiveInteger(
+      env['TRANSACTION_IMPORT_MAX_UNCOMPRESSED_BYTES'],
+      CONFIG_DEFAULTS.importMaxUncompressedBytes,
+    ),
+    importLookupMaxRows: positiveInteger(
+      env['TRANSACTION_IMPORT_LOOKUP_MAX_ROWS'],
+      CONFIG_DEFAULTS.importLookupMaxRows,
+    ),
+    importMaxNewMasterData: positiveInteger(
+      env['TRANSACTION_IMPORT_MAX_NEW_MASTER_DATA'],
+      CONFIG_DEFAULTS.importMaxNewMasterData,
+    ),
+    importMaxPerWindow: positiveInteger(
+      env['TRANSACTION_IMPORT_MAX_PER_WINDOW'],
+      CONFIG_DEFAULTS.importMaxPerWindow,
+    ),
+    importWindowMs:
+      positiveInteger(
+        env['TRANSACTION_IMPORT_WINDOW_SECONDS'],
+        CONFIG_DEFAULTS.importWindowSeconds,
+      ) * 1000,
   };
 }
 

@@ -12,6 +12,7 @@ export interface ICustomerAuditEntry {
   readonly entityId: string;
   readonly entityLabel: string;
   readonly changes?: Record<string, IFieldChange> | null;
+  readonly metadata?: Record<string, unknown> | null;
 }
 
 /** Appends an audit_logs row inside the mutation's transaction (shared audit table). */

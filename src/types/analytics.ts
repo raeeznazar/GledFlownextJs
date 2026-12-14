@@ -22,6 +22,11 @@ export interface TrendsData {
   compareBuckets?: TrendBucket[];
 }
 
+export type TrendGranularity = TrendsData["granularity"];
+
+/** A summary/trend request's date window: a named backend preset, or an explicit inclusive range. */
+export type AnalyticsRangeQueryParams = { datePreset: string } | { dateFrom: string; dateTo: string };
+
 export interface BreakdownRow {
   key: string | null;
   label: string;

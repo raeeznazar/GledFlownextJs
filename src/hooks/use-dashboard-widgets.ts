@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import type { AnalyticsRangeQueryParams } from '@/types/analytics';
 import {
   fetchBusinessInsights,
   fetchDashboardSummary,
@@ -20,10 +21,11 @@ export const useRevenueExpenseTrend = () =>
     queryFn: fetchRevenueExpenseTrend,
   });
 
-export const useTopProducts = () =>
+/** No `range`: the dashboard's fixed this-month widget. With one: the Analytics page's filter. */
+export const useTopProducts = (range?: AnalyticsRangeQueryParams) =>
   useQuery({
-    queryKey: ['analytics', 'items', 'revenue', 5, 1, 'this_month'],
-    queryFn: fetchTopProducts,
+    queryKey: ['analytics', 'items', 'revenue', 5, 1, range ?? 'this_month'],
+    queryFn: () => fetchTopProducts(range),
   });
 
 export const useExpenseBreakdown = () =>
@@ -32,10 +34,11 @@ export const useExpenseBreakdown = () =>
     queryFn: fetchExpenseBreakdown,
   });
 
-export const useBusinessInsights = () =>
+/** No `range`: the dashboard's fixed this-month widget. With one: the Analytics page's filter. */
+export const useBusinessInsights = (range?: AnalyticsRangeQueryParams) =>
   useQuery({
-    queryKey: ['analytics', 'insights', 'this_month', 3],
-    queryFn: fetchBusinessInsights,
+    queryKey: ['analytics', 'insights', range ?? 'this_month', 3],
+    queryFn: () => fetchBusinessInsights(range),
   });
 
 // Key starts with 'dashboard' so the transaction mutations that invalidate it refresh the KPIs.

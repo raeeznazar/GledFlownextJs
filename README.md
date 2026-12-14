@@ -11,7 +11,7 @@ on a PostgreSQL-backed API.
 - **Tailwind CSS v4** with CSS-variable design tokens (`src/app/globals.css`) and light/dark
   theming via `next-themes`
 - **Prisma 8** (`@prisma/orm-postgres`) on **PostgreSQL 15+**; schema in `src/prisma/contract.prisma`
-- **Zod 4** validation, **jose** (JWT) and **argon2** (passwords) for auth, **exceljs** for exports
+- **Zod 4** validation, **jose** (JWT) and **argon2** (passwords) for auth, **exceljs** for exports and bulk import
 - **Zustand** (persisted auth store) + **TanStack Query** (server state) + **Axios** on the client
 - **Vitest** for unit and integration tests
 - Every API response uses one envelope: `{ success, data, meta: { requestId, ... } }`

@@ -68,8 +68,8 @@ describe('analytics query schemas', () => {
 });
 
 describe('maximum custom range', () => {
-  const ok = 'dateFrom=2023-01-01&dateTo=2025-12-31'; // 1096 days
-  const tooLong = 'dateFrom=2023-01-01&dateTo=2026-01-01'; // 1097 days
+  const ok = 'dateFrom=2023-01-01&dateTo=2028-01-04'; // 1830 days
+  const tooLong = 'dateFrom=2023-01-01&dateTo=2028-01-05'; // 1831 days
   const withType = (query: string): string => `${query}&type=income&dimension=category`;
 
   it('rejects a range above ANALYTICS_MAX_RANGE_DAYS on summary, breakdown, items and insights', () => {

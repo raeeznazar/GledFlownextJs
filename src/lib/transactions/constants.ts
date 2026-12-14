@@ -82,6 +82,8 @@ export const TransactionAuditAction = {
   Exported: 'transaction.exported',
   /** Written once the stream finished or stopped, with the rows actually written. */
   ExportFinished: 'transaction.export_finished',
+  /** One entry per committed bulk import, next to the per-row `created` entries. */
+  Imported: 'transaction.imported',
 } as const;
 
 export const ErrorCode = {
@@ -102,6 +104,12 @@ export const ErrorCode = {
   RefundOriginalCancelled: 'REFUND_ORIGINAL_CANCELLED',
   RefundExceedsRefundable: 'REFUND_EXCEEDS_REFUNDABLE',
   ExportTooLarge: 'EXPORT_TOO_LARGE',
+  ImportFileInvalid: 'IMPORT_FILE_INVALID',
+  ImportTooManyRows: 'IMPORT_TOO_MANY_ROWS',
+  ImportFailed: 'IMPORT_FAILED',
+  ImportRateLimited: 'RATE_LIMITED',
+  ImportDuplicate: 'IMPORT_DUPLICATE',
+  ImportTooManyNewRecords: 'IMPORT_TOO_MANY_NEW_RECORDS',
 } as const;
 export type TErrorCode = (typeof ErrorCode)[keyof typeof ErrorCode];
 

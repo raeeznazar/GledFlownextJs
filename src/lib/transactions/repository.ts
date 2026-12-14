@@ -20,7 +20,7 @@ import {
   type TTransactionStatus,
   type TTransactionType,
 } from './constants';
-import { toDecimal, type TDecimal } from './money';
+import { toDecimal, ZERO, type TDecimal } from './money';
 import type { IAccessGrant } from './scope.service';
 
 export interface ITransactionFilter {
@@ -345,6 +345,34 @@ export async function listPage(
     countMatching(host, filter),
   ]);
   return { items, total };
+}
+
+/**
+ * Net total (totals minus refunds) of the rows of one type the filter matches, summed in SQL.
+ * Only open rows count: cancelled, draft and fully refunded ones earned or cost nothing.
+ */
+export async function sumNetTotal(
+  host: TOrmHost,
+  filter: ITransactionFilter,
+  type: TTransactionType,
+): Promise<TDecimal> {
+  const openStatuses: readonly TTransactionStatus[] = [
+    TransactionStatus.Completed,
+    TransactionStatus.PartiallyRefunded,
+  ];
+  const statuses = filter.statuses.filter(status => openStatuses.includes(status));
+  if ((filter.types && !filter.types.includes(type)) || statuses.length === 0) {
+    return ZERO;
+  }
+  const typedFilter: ITransactionFilter = { ...filter, types: [type], statuses };
+  const result = await host.orm.public.Transaction.where(buildWhere(typedFilter)).aggregate(
+    aggregate => ({
+      gross: aggregate.sum('total'),
+      refunded: aggregate.sum('refundedAmount'),
+    }),
+  );
+  // String() keeps the exact decimal whether the driver returns text or a number.
+  return toDecimal(String(result.gross ?? 0)).minus(toDecimal(String(result.refunded ?? 0)));
 }
 
 export async function countMatching(host: TOrmHost, filter: ITransactionFilter): Promise<number> {

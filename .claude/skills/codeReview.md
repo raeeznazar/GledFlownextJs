@@ -46,23 +46,22 @@ Evaluate the diff across these 8 dimensions in this order:
 
 ### Naming Conventions
 
-| Element               | Convention          | Example                 |
-| --------------------- | ------------------- | ----------------------- |
-| Variables & functions | camelCase           | `getUserById`           |
-| Classes & interfaces  | PascalCase          | `UserService`           |
-| Constants             | UPPER_SNAKE_CASE    | `MAX_RETRY_COUNT`       |
-| Files (components)    | PascalCase          | `UserCard.tsx`          |
-| Files (utils/hooks)   | camelCase           | `useAuth.ts`            |
-| Enums                 | PascalCase          | `UserRole.Admin`        |
-| Interface prefix      | `I` prefix          | `IUserRepository`       |
-| Type prefix           | `T` prefix          | `TApiResponse`          |
-| Private class members | `_` prefix          | `_userId`               |
-| Boolean variables     | `is/has/can` prefix | `isLoading`, `hasError` |
-| Event handlers        | `handle` prefix     | `handleSubmit`          |
-| Custom hooks          | `use` prefix        | `useAuth`, `useFetch`   |
+| Element | Convention | Example |
+|---|---|---|
+| Variables & functions | camelCase | `getUserById` |
+| Classes & interfaces | PascalCase | `UserService` |
+| Constants | UPPER_SNAKE_CASE | `MAX_RETRY_COUNT` |
+| Files (components) | PascalCase | `UserCard.tsx` |
+| Files (utils/hooks) | camelCase | `useAuth.ts` |
+| Enums | PascalCase | `UserRole.Admin` |
+| Interface prefix | `I` prefix | `IUserRepository` |
+| Type prefix | `T` prefix | `TApiResponse` |
+| Private class members | `_` prefix | `_userId` |
+| Boolean variables | `is/has/can` prefix | `isLoading`, `hasError` |
+| Event handlers | `handle` prefix | `handleSubmit` |
+| Custom hooks | `use` prefix | `useAuth`, `useFetch` |
 
 Flag as 🔴 **[CARELESS]**:
-
 - Generic names: `data`, `temp`, `obj`, `val`, `res`, `x`, `foo`
 - Inconsistent casing within the same file
 - Abbreviations that reduce clarity: `usr`, `btn`, `fn`, `cb`
@@ -138,7 +137,6 @@ Flag as 🔴 **[CARELESS]**:
 - Template literals preferred over string concatenation
 
 #### Import Order (strictly enforced)
-
 ```
 1. Node built-ins          (path, fs, os)
 2. External packages       (react, express, @nestjs/*)
@@ -147,7 +145,6 @@ Flag as 🔴 **[CARELESS]**:
 5. Relative sibling        (./UserCard)
 6. Type imports            (import type { IUser })
 ```
-
 Blank line between each group. No mixing of groups.
 
 ---
@@ -170,7 +167,6 @@ Blank line between each group. No mixing of groups.
 - Boolean props shorthand: `<Input disabled />` not `<Input disabled={true} />`
 
 #### React Native Specific
-
 - Use `StyleSheet.create()` — never inline style objects
 - Handle both iOS and Android edge cases explicitly
 - Use `Platform.OS` checks where behavior differs
@@ -271,18 +267,18 @@ Blank line between each group. No mixing of groups.
 
 ### 1. OWASP Top 10
 
-| Risk                              | What to Flag                                                                                |
-| --------------------------------- | ------------------------------------------------------------------------------------------- |
-| **A01 Broken Access Control**     | Missing auth guards, direct object references without ownership check, exposed admin routes |
-| **A02 Cryptographic Failures**    | Sensitive data in plain text, weak hashing (MD5/SHA1), missing HTTPS enforcement            |
-| **A03 Injection**                 | Raw SQL strings, unsanitized user input in queries, template literal queries                |
-| **A04 Insecure Design**           | Missing rate limiting, no pagination limits, unbounded file uploads                         |
-| **A05 Security Misconfiguration** | Debug mode in production, default credentials, permissive CORS                              |
-| **A06 Vulnerable Components**     | Outdated major dependencies — flag as SUGGESTION                                            |
-| **A07 Auth Failures**             | Weak password policy, no brute force protection, missing MFA                                |
-| **A08 Data Integrity Failures**   | Missing input validation, unsigned data deserialization                                     |
-| **A09 Logging Failures**          | Missing audit logs for sensitive actions, PII logged in plain text                          |
-| **A10 SSRF**                      | User-controlled URLs in server-side fetch without validation                                |
+| Risk | What to Flag |
+|---|---|
+| **A01 Broken Access Control** | Missing auth guards, direct object references without ownership check, exposed admin routes |
+| **A02 Cryptographic Failures** | Sensitive data in plain text, weak hashing (MD5/SHA1), missing HTTPS enforcement |
+| **A03 Injection** | Raw SQL strings, unsanitized user input in queries, template literal queries |
+| **A04 Insecure Design** | Missing rate limiting, no pagination limits, unbounded file uploads |
+| **A05 Security Misconfiguration** | Debug mode in production, default credentials, permissive CORS |
+| **A06 Vulnerable Components** | Outdated major dependencies — flag as SUGGESTION |
+| **A07 Auth Failures** | Weak password policy, no brute force protection, missing MFA |
+| **A08 Data Integrity Failures** | Missing input validation, unsigned data deserialization |
+| **A09 Logging Failures** | Missing audit logs for sensitive actions, PII logged in plain text |
+| **A10 SSRF** | User-controlled URLs in server-side fetch without validation |
 
 ---
 
@@ -355,15 +351,14 @@ Flag as **[CRITICAL]** immediately if any appear in the diff:
 
 Start from **10.0**. Deduct per finding. Floor is **0.0**.
 
-| Severity   | Deduction |
-| ---------- | --------- |
-| CRITICAL   | −2.5      |
-| MAJOR      | −1.5      |
-| MINOR      | −0.5      |
-| SUGGESTION | −0.1      |
+| Severity | Deduction |
+|---|---|
+| CRITICAL | −2.5 |
+| MAJOR | −1.5 |
+| MINOR | −0.5 |
+| SUGGESTION | −0.1 |
 
 ### Carelessness Multiplier — apply 1.5× if finding is any of:
-
 - Syntax errors, typos in variable/method/class names
 - Copy-paste errors or duplicated logic
 - Hardcoded values that should be dynamic
@@ -380,7 +375,6 @@ Mark as 🔴 **[CARELESS]** next to severity.
 Example: **[MINOR]** 🔴 **[CARELESS]** — deduction = −0.5 × 1.5 = **−0.75**
 
 ### Consistency Bonus:
-
 - +0.5 — naming, formatting, and patterns fully consistent across entire diff
 - +0.25 — mostly consistent with minor deviations
 - +0.0 — inconsistent
@@ -402,13 +396,11 @@ For each finding:
 **Why it matters:** Brief explanation of the risk or impact.
 
 **Current code:**
-
 ```lang
 // problematic snippet
 ```
 
 **Improved code:**
-
 ```lang
 // corrected or optimized version
 ```
@@ -417,11 +409,11 @@ For each finding:
 
 ## SUMMARY TABLE
 
-| Severity | Dimension  | Description                             |
-| -------- | ---------- | --------------------------------------- |
-| CRITICAL | Security   | JWT secret hardcoded in auth service    |
+| Severity | Dimension | Description |
+|---|---|---|
+| CRITICAL | Security | JWT secret hardcoded in auth service |
 | MAJOR 🔴 | Formatting | Incorrect import order across all files |
-| MINOR 🔴 | Naming     | Generic variable names used throughout  |
+| MINOR 🔴 | Naming | Generic variable names used throughout |
 
 ---
 
@@ -448,11 +440,10 @@ For each finding:
 ```
 
 Verdicts:
-
 - 9.0 – 10.0 → EXCELLENT
-- 7.0 – 8.9 → GOOD
-- 5.0 – 6.9 → NEEDS WORK
-- 0.0 – 4.9 → CRITICAL ISSUES
+- 7.0 – 8.9  → GOOD
+- 5.0 – 6.9  → NEEDS WORK
+- 0.0 – 4.9  → CRITICAL ISSUES
 
 ---
 
@@ -467,6 +458,7 @@ Verdicts:
 - Be direct — no generic advice that applies to all code
 
 ---
+
 
 ## PROJECT OVERRIDES — Gled Flow (Next.js 16 + Prisma 8 + Zod)
 

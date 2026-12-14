@@ -2,7 +2,13 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/services/api/axios", () => ({ api: {} }));
 
-import { buildOccurredAt, toCreateBody, type CreateTransactionInput } from "./transactions-service";
+import {
+  buildOccurredAt,
+  filenameFromDisposition,
+  importFileError,
+  toCreateBody,
+  type CreateTransactionInput,
+} from "./transactions-service";
 
 const input: CreateTransactionInput = {
   type: "income",
@@ -72,5 +78,31 @@ describe("toCreateBody", () => {
       categoryId: null,
       subcategoryId: null,
     });
+  });
+});
+
+describe("importFileError", () => {
+  it("accepts an .xlsx file of normal size", () => {
+    expect(importFileError({ name: "Sales.XLSX", size: 1024 })).toBeNull();
+  });
+
+  it.each(["sales.csv", "sales.xls", "sales"])("rejects %s", (name) => {
+    expect(importFileError({ name, size: 1024 })).toMatch(/Excel/);
+  });
+
+  it("rejects an empty file", () => {
+    expect(importFileError({ name: "a.xlsx", size: 0 })).toMatch(/empty/);
+  });
+
+});
+
+describe("filenameFromDisposition", () => {
+  it("reads a quoted file name", () => {
+    expect(filenameFromDisposition('attachment; filename="template.xlsx"')).toBe("template.xlsx");
+  });
+
+  it("returns null when there is no header or no file name", () => {
+    expect(filenameFromDisposition(undefined)).toBeNull();
+    expect(filenameFromDisposition("attachment")).toBeNull();
   });
 });

@@ -61,6 +61,8 @@ import {
   findDetailById,
   countMatching,
   fetchRows,
+  sumNetTotal,
+  type ITransactionFilter,
   earliestActiveRefundAt,
   listRefundsOf,
   lockById,
@@ -178,6 +180,12 @@ const idempotencyContext = (
 
 // ---- TXN-01 ---------------------------------------------------------------------------------
 
+/** The page shows income, or expense when the Type filter is set to expense only. */
+const totalTypeOf = (filter: ITransactionFilter): TTransactionType =>
+  filter.types?.length === 1 && filter.types[0] === TransactionType.Expense
+    ? TransactionType.Expense
+    : TransactionType.Income;
+
 export async function listTransactions(
   actor: IActor,
   query: TListQuery,
@@ -185,6 +193,12 @@ export async function listTransactions(
   const access = requireAccess(actor.permissions, actor.userId);
   const scope = isOwnOnly(access) ? ListScope.Own : ListScope.All;
   const { filter, sort, applied } = resolveFilters(query, access, actor.userId, actor.timeZone);
+  // Over the whole filtered set, not just this page, so the figure matches the filters above it.
+  const totalType = totalTypeOf(filter);
+  const typeTotal = {
+    type: totalType,
+    amount: formatMoney(await sumNetTotal(db, filter, totalType)),
+  };
   return paginate(
     {
       page: query.page,
@@ -192,7 +206,7 @@ export async function listTransactions(
       sortBy: sort.sortBy,
       sortOrder: sort.sortOrder,
       appliedFilters: applied,
-      extraMeta: { scope },
+      extraMeta: { scope, typeTotal },
     },
     async ({ offset, limit: pageSize }) => {
       const [rows, total] = await Promise.all([
@@ -248,13 +262,34 @@ async function createTransactionCommitted(
   return result;
 }
 
-async function createIncome(
+/** Everything the insert needs, computed and validated without writing (see `prepareIncome`). */
+export interface IPreparedIncome {
+  readonly input: TIncomeCreate;
+  readonly now: Date;
+  readonly occurredAt: Date;
+  readonly discount: string;
+  readonly subtotal: TDecimal;
+  readonly total: TDecimal;
+  readonly itemStandardCost: string | null;
+}
+
+export interface IPreparedExpense {
+  readonly input: TExpenseCreate;
+  readonly now: Date;
+  readonly occurredAt: Date;
+  readonly amount: TDecimal;
+}
+
+/**
+ * Read-only half of creating an income: every rule of TXN-02 that can reject the request.
+ * It takes no reference-number lock, so a bulk import can validate a whole file first.
+ */
+export async function prepareIncome(
   tx: TTx,
   actor: IActor,
-  audit: IAuditContext,
   input: TIncomeCreate,
-): Promise<TTransactionDetail> {
-  const now = currentTime();
+  now: Date = currentTime(),
+): Promise<IPreparedIncome> {
   const occurredAt = input.occurredAt ?? now;
   assertNotInFuture(occurredAt, now);
   await assertBusinessDayOpen(tx, occurredAt, actor.timeZone);
@@ -274,12 +309,18 @@ async function createIncome(
     },
     CHECK_ALL_ACTIVE,
   );
+  return { input, now, occurredAt, discount, subtotal, total, itemStandardCost };
+}
 
-  const referenceNo = await nextReferenceNo(
-    tx,
-    TransactionType.Income,
-    yearInZone(now, actor.timeZone),
-  );
+/** Write half of creating an income; returns the new id. `referenceNo` is already reserved. */
+export async function insertIncome(
+  tx: TTx,
+  actor: IActor,
+  audit: IAuditContext,
+  prepared: IPreparedIncome,
+  referenceNo: string,
+): Promise<string> {
+  const { input, occurredAt, discount, subtotal, total, itemStandardCost } = prepared;
   const created = await tx.orm.public.Transaction.create({
     referenceNo,
     type: TransactionType.Income,
@@ -309,16 +350,32 @@ async function createIncome(
     entityLabel: referenceNo,
     metadata: { type: TransactionType.Income, total: formatMoney(total) },
   });
-  return buildDetail(tx, created.id, actor);
+  return created.id;
 }
 
-async function createExpense(
+export async function createIncome(
   tx: TTx,
   actor: IActor,
   audit: IAuditContext,
-  input: TExpenseCreate,
+  input: TIncomeCreate,
 ): Promise<TTransactionDetail> {
-  const now = currentTime();
+  const prepared = await prepareIncome(tx, actor, input);
+  const referenceNo = await nextReferenceNo(
+    tx,
+    TransactionType.Income,
+    yearInZone(prepared.now, actor.timeZone),
+  );
+  const id = await insertIncome(tx, actor, audit, prepared, referenceNo);
+  return buildDetail(tx, id, actor);
+}
+
+/** Read-only half of creating an expense (see `prepareIncome`). */
+export async function prepareExpense(
+  tx: TTx,
+  actor: IActor,
+  input: TExpenseCreate,
+  now: Date = currentTime(),
+): Promise<IPreparedExpense> {
   const occurredAt = input.occurredAt ?? now;
   assertNotInFuture(occurredAt, now);
   await assertBusinessDayOpen(tx, occurredAt, actor.timeZone);
@@ -339,12 +396,18 @@ async function createExpense(
     },
     CHECK_ALL_ACTIVE,
   );
+  return { input, now, occurredAt, amount };
+}
 
-  const referenceNo = await nextReferenceNo(
-    tx,
-    TransactionType.Expense,
-    yearInZone(now, actor.timeZone),
-  );
+/** Write half of creating an expense; returns the new id. */
+export async function insertExpense(
+  tx: TTx,
+  actor: IActor,
+  audit: IAuditContext,
+  prepared: IPreparedExpense,
+  referenceNo: string,
+): Promise<string> {
+  const { input, occurredAt, amount } = prepared;
   const created = await tx.orm.public.Transaction.create({
     referenceNo,
     type: TransactionType.Expense,
@@ -374,7 +437,23 @@ async function createExpense(
     entityLabel: referenceNo,
     metadata: { type: TransactionType.Expense, total: formatMoney(amount) },
   });
-  return buildDetail(tx, created.id, actor);
+  return created.id;
+}
+
+export async function createExpense(
+  tx: TTx,
+  actor: IActor,
+  audit: IAuditContext,
+  input: TExpenseCreate,
+): Promise<TTransactionDetail> {
+  const prepared = await prepareExpense(tx, actor, input);
+  const referenceNo = await nextReferenceNo(
+    tx,
+    TransactionType.Expense,
+    yearInZone(prepared.now, actor.timeZone),
+  );
+  const id = await insertExpense(tx, actor, audit, prepared, referenceNo);
+  return buildDetail(tx, id, actor);
 }
 
 // ---- TXN-06 ---------------------------------------------------------------------------------

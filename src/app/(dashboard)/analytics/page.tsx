@@ -10,13 +10,22 @@ import {
   toAmount,
   toSalesExpensePoints,
 } from '@/components/features/analytics/analytics-view';
+import { subtitleFor } from '@/components/features/analytics/date-range-options';
+import { useAnalyticsRangeFilter } from '@/components/features/analytics/use-analytics-range-filter';
 import {
   BusinessInsightsWidget,
   TopProductsWidget,
 } from '@/components/features/dashboard/DashboardWidgets';
 import { SalesVsExpensesChart } from '@/components/features/dashboard/SalesVsExpensesChart';
-import { useAnalyticsSummary, useMonthlyTrend } from '@/hooks/use-analytics';
+import { useAnalyticsSummaryRange, useTrendRange } from '@/hooks/use-analytics';
 import { formatCurrency } from '@/lib/utils';
+
+/** Shown instead of a section's figures while a custom range is picked but not yet complete. */
+function PickRangeNotice() {
+  return (
+    <p className="text-body-sm text-ink-muted">Pick both a start and an end date to see this.</p>
+  );
+}
 
 /** Change versus the previous period; nothing is shown when there is no baseline. */
 function ChangeBadge({ value, suffix = '%' }: { value: number | null; suffix?: string }) {
@@ -57,18 +66,24 @@ function StatCard({
 }
 
 export default function AnalyticsOverviewPage() {
-  const summary = useAnalyticsSummary();
-  const trend = useMonthlyTrend();
+  const { result, control } = useAnalyticsRangeFilter();
+  const widgetRange = result.params ?? undefined;
+
+  const summary = useAnalyticsSummaryRange(result.params);
+  const trend = useTrendRange(result.params, result.granularity);
   const metrics = summary.data?.metrics;
 
   return (
     <>
       <PageHeader
         title="Analytics"
-        description="Profitability for this month compared with the previous period."
+        description={`Profitability for ${result.periodLabel} compared with the previous period.`}
+        action={control}
       />
 
-      {summary.isError ? (
+      {result.params === null ? (
+        <PickRangeNotice />
+      ) : summary.isError ? (
         <div role="alert" className="flex flex-col items-start gap-2">
           <p className="text-body-sm text-ink-muted">Analytics could not be loaded.</p>
           <Button size="sm" variant="outline" onClick={() => summary.refetch()}>
@@ -112,10 +127,14 @@ export default function AnalyticsOverviewPage() {
       <Card>
         <CardHeader className="flex-col items-start gap-1">
           <CardTitle>Revenue vs Expenses</CardTitle>
-          <p className="text-body-sm text-ink-muted">Monthly totals for this year.</p>
+          <p className="text-body-sm text-ink-muted">
+            {subtitleFor(result.granularity, result.periodLabel)}
+          </p>
         </CardHeader>
         <CardContent className="flex flex-col gap-6">
-          {trend.isError ? (
+          {result.params === null ? (
+            <PickRangeNotice />
+          ) : trend.isError ? (
             <div role="alert" className="flex flex-col items-start gap-2">
               <p className="text-body-sm text-ink-muted">This chart could not be loaded.</p>
               <Button size="sm" variant="outline" onClick={() => trend.refetch()}>
@@ -141,8 +160,8 @@ export default function AnalyticsOverviewPage() {
       </Card>
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <TopProductsWidget />
-        <BusinessInsightsWidget />
+        <TopProductsWidget range={widgetRange} />
+        <BusinessInsightsWidget range={widgetRange} />
       </div>
     </>
   );

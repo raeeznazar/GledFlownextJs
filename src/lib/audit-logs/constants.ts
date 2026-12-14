@@ -73,6 +73,7 @@ export const ENTITY_TYPE_MATCH: Record<TAuditEntityType, IEntityTypeMatch> = {
 export const ACTION_CODES: Record<TAuditAction, readonly string[]> = {
   create: [
     'transaction.created',
+    'transaction.imported',
     'category.created',
     'subcategory.created',
     'item.created',

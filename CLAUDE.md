@@ -42,6 +42,13 @@ Two layers coexist; know which one you are in.
 
 ```
 src/app/api/**          thin route handlers: handleRoute(req, [permissions], ctx => ...)
+src/lib/transactions/   import-*.ts + import.service.ts: bulk .xlsx import (TXN-09/10). Two templates (Expenses/
+                        Income sheets; the sheet name sets the type, `type` column optional). All-or-nothing in one DB
+                        transaction: prepareIncome/prepareExpense validate every row, then insertIncome/
+                        insertExpense write; ?dryRun=true stops after validation (no counter lock); import-master-data.ts creates categories/subcategories/customers (by name) the sheet names that do
+                        not exist (needs category:create / customer:create, same audit, rolled back with the import and in dry runs); import-dedupe.ts claims each file's
+                        content (advisory lock + idempotency_keys row) so the same file cannot import twice while its
+                        transactions still exist
 src/lib/reports/        report.service.ts builds RPT-01 from the analytics services only (no SQL of its own);
                         render-{csv,xlsx,pdf}.ts + export.service.ts serve RPT-02 from the same document
 src/lib/<domain>/       schemas.ts (Zod) -> <domain>.service.ts -> repository.ts -> mapper.ts

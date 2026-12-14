@@ -6,6 +6,8 @@ export const endpoints = {
   changePassword: "/auth/change-password",
   transactions: "/transactions",
   transaction: (id: string) => `/transactions/${id}`,
+  transactionsImport: "/transactions/import",
+  transactionsImportTemplate: "/transactions/import/template",
   transactionCancel: (id: string) => `/transactions/${id}/cancel`,
   lookups: "/lookups",
   items: "/items",

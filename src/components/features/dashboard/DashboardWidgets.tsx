@@ -26,7 +26,7 @@ import {
 } from "@/hooks/use-dashboard-widgets";
 import { isPermissionDenied } from "@/services/api/api-error";
 import { formatCurrency, formatDateTime } from "@/lib/utils";
-import type { TrendBucket } from "@/types/analytics";
+import type { AnalyticsRangeQueryParams, TrendBucket } from "@/types/analytics";
 import { RevenueTrendChart } from "./RevenueTrendChart";
 import { SalesVsExpensesChart } from "./SalesVsExpensesChart";
 
@@ -268,8 +268,8 @@ export function RevenueExpenseTrendWidgets() {
   );
 }
 
-export function TopProductsWidget() {
-  const query = useTopProducts();
+export function TopProductsWidget({ range }: { range?: AnalyticsRangeQueryParams }) {
+  const query = useTopProducts(range);
   const rows = query.data?.rows ?? [];
   return (
     <WidgetShell
@@ -281,7 +281,7 @@ export function TopProductsWidget() {
     >
       {rows.length === 0 ? (
         <p className="text-body-sm text-ink-muted">
-          No sales recorded this month.
+          No sales recorded {range ? "in this period" : "this month"}.
         </p>
       ) : (
         <div className="flex flex-col gap-3">
@@ -355,8 +355,8 @@ const TONE_COLOR = {
   info: "var(--brand)",
 } as const;
 
-export function BusinessInsightsWidget() {
-  const query = useBusinessInsights();
+export function BusinessInsightsWidget({ range }: { range?: AnalyticsRangeQueryParams }) {
+  const query = useBusinessInsights(range);
   const entries = query.data
     ? [...query.data.insights, ...query.data.opportunities]
     : [];
@@ -372,7 +372,7 @@ export function BusinessInsightsWidget() {
         <p className="text-body-sm text-ink-muted">Not enough data yet.</p>
       ) : entries.length === 0 ? (
         <p className="text-body-sm text-ink-muted">
-          No notable changes this month.
+          No notable changes {range ? "in this period" : "this month"}.
         </p>
       ) : (
         <div className="flex flex-col gap-4">

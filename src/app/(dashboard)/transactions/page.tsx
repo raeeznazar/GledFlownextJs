@@ -4,7 +4,7 @@ import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useCan } from "@/hooks/use-can";
-import { Minus, Plus, Search, ChevronLeft, ChevronRight } from "lucide-react";
+import { Minus, Plus, Search, ChevronLeft, ChevronRight, Upload } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
@@ -15,6 +15,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeadCell, TableRow } from 
 import { SkeletonRow } from "@/components/ui/Skeleton";
 import { ExpenseModal } from "@/components/features/transactions/ExpenseModal";
 import { AddTransactionModal } from "@/components/features/transactions/AddTransactionModal";
+import { TypeTotalPill } from "@/components/features/transactions/TypeTotalPill";
+import { ImportTransactionsModal } from "@/components/features/transactions/ImportTransactionsModal";
 import { useTransactions } from "@/hooks/use-transactions";
 import { useCategories } from "@/hooks/use-categories";
 import { useDebouncedValue } from "@/hooks/use-debounced-value";
@@ -63,7 +65,10 @@ function TransactionsContent() {
   const [range, setRange] = useState<DayRange>(() => initialRange(searchParams.get("date")));
   const [addOpen, setAddOpen] = useState(false);
   const [expenseOpen, setExpenseOpen] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
   const limit = 10;
+  // Each sheet holds one type, so either create permission is enough to open the import.
+  const canImport = can("transaction:create") || can("expense:create");
 
   const { data, isLoading, isPlaceholderData } = useTransactions({
     page,
@@ -76,6 +81,7 @@ function TransactionsContent() {
     dateTo: range.to,
   });
   const { data: categories } = useCategories();
+  const selectedCategory = categories?.find((c) => c.id === categoryId);
 
   return (
     <>
@@ -84,6 +90,18 @@ function TransactionsContent() {
         description="View, filter, and track all printing orders and expenses."
         action={
           <div className="flex items-center gap-2">
+            {data?.typeTotal ? (
+              <TypeTotalPill total={data.typeTotal} categoryName={selectedCategory?.name} />
+            ) : null}
+            {canImport ? (
+              <Button
+                variant="outline"
+                leftIcon={<Upload className="size-4" />}
+                onClick={() => setImportOpen(true)}
+              >
+                Import
+              </Button>
+            ) : null}
             {can("expense:create") ? (
               <Button
                 variant="outline"
@@ -248,6 +266,7 @@ function TransactionsContent() {
 
       <AddTransactionModal open={addOpen} onClose={() => setAddOpen(false)} />
       <ExpenseModal open={expenseOpen} onClose={() => setExpenseOpen(false)} />
+      {importOpen ? <ImportTransactionsModal open onClose={() => setImportOpen(false)} /> : null}
     </>
   );
 }

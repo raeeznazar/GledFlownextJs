@@ -9,9 +9,18 @@ import {
   toAmount,
   toRevenuePoints,
 } from '@/components/features/analytics/analytics-view';
+import { subtitleFor } from '@/components/features/analytics/date-range-options';
+import { useAnalyticsRangeFilter } from '@/components/features/analytics/use-analytics-range-filter';
 import { RevenueTrendChart } from '@/components/features/dashboard/RevenueTrendChart';
-import { useAnalyticsSummary, useTopCustomers, useWeeklySales } from '@/hooks/use-analytics';
+import { useAnalyticsSummaryRange, useTopCustomers, useTrendRange } from '@/hooks/use-analytics';
 import { formatCurrency } from '@/lib/utils';
+
+/** Shown instead of a section's figures while a custom range is picked but not yet complete. */
+function PickRangeNotice() {
+  return (
+    <p className="text-body-sm text-ink-muted">Pick both a start and an end date to see this.</p>
+  );
+}
 
 function StatCard({ label, value }: { label: string; value: string }) {
   return (
@@ -36,8 +45,10 @@ function RetryNotice({ message, onRetry }: { message: string; onRetry: () => voi
 }
 
 export default function SalesAnalyticsPage() {
-  const summary = useAnalyticsSummary();
-  const weekly = useWeeklySales();
+  const { result, control } = useAnalyticsRangeFilter();
+
+  const summary = useAnalyticsSummaryRange(result.params);
+  const trend = useTrendRange(result.params, result.granularity);
   const customers = useTopCustomers();
   const metrics = summary.data?.metrics;
   const topCustomers = (customers.data ?? []).filter(row => row.stats);
@@ -47,10 +58,13 @@ export default function SalesAnalyticsPage() {
     <>
       <PageHeader
         title="Sales Analytics"
-        description="Track and analyze this month's sales and your top customers."
+        description={`Track and analyze your sales and top customers for ${result.periodLabel}.`}
+        action={control}
       />
 
-      {summary.isError ? (
+      {result.params === null ? (
+        <PickRangeNotice />
+      ) : summary.isError ? (
         <RetryNotice
           message="Sales figures could not be loaded."
           onRetry={() => summary.refetch()}
@@ -78,19 +92,23 @@ export default function SalesAnalyticsPage() {
       <Card>
         <CardHeader className="flex-col items-start gap-1">
           <CardTitle>Sales over time</CardTitle>
-          <p className="text-body-sm text-ink-muted">Weekly sales totals for the current month.</p>
+          <p className="text-body-sm text-ink-muted">
+            {subtitleFor(result.granularity, result.periodLabel)}
+          </p>
         </CardHeader>
         <CardContent>
-          {weekly.isError ? (
+          {result.params === null ? (
+            <PickRangeNotice />
+          ) : trend.isError ? (
             <RetryNotice
               message="This chart could not be loaded."
-              onRetry={() => weekly.refetch()}
+              onRetry={() => trend.refetch()}
             />
-          ) : weekly.isLoading || !weekly.data ? (
+          ) : trend.isLoading || !trend.data ? (
             <Skeleton className="h-[160px] w-full" />
           ) : (
             <div className="h-[160px] w-full">
-              <RevenueTrendChart data={toRevenuePoints(weekly.data.buckets)} />
+              <RevenueTrendChart data={toRevenuePoints(trend.data.buckets)} />
             </div>
           )}
         </CardContent>

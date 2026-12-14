@@ -67,6 +67,29 @@ describe('dashboard-widgets-service', () => {
     expect(get).toHaveBeenCalledWith(widgetEndpoints.insights);
   });
 
+  it('requests top products for an explicit range instead of the fixed this-month query', async () => {
+    const rows = [{ item: { id: 'i1', name: 'Tea' } }];
+    const meta = { page: 1, limit: 5, total: 1, totalPages: 1, costAvailable: false };
+    get.mockResolvedValue({ data: { success: true, data: rows, meta } });
+
+    await expect(fetchTopProducts({ datePreset: 'this_year' })).resolves.toEqual({ rows, meta });
+    expect(get).toHaveBeenCalledWith(widgetEndpoints.topProductsBase, {
+      params: { datePreset: 'this_year', rankBy: 'revenue', limit: 5, page: 1 },
+    });
+  });
+
+  it('requests business insights for an explicit range instead of the fixed this-month query', async () => {
+    const insights = { insufficientData: false, insights: [], opportunities: [] };
+    get.mockResolvedValue({ data: { success: true, data: insights } });
+
+    await expect(fetchBusinessInsights({ dateFrom: '2026-01-01', dateTo: '2026-12-15' })).resolves.toBe(
+      insights,
+    );
+    expect(get).toHaveBeenCalledWith(widgetEndpoints.insightsBase, {
+      params: { dateFrom: '2026-01-01', dateTo: '2026-12-15', limit: 3 },
+    });
+  });
+
   it('propagates a failed request to the caller', async () => {
     get.mockRejectedValue(new Error('network'));
 

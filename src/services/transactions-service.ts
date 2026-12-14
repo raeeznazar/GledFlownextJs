@@ -129,6 +129,7 @@ export async function fetchTransactions(query: TransactionQuery = {}) {
     limit: data.meta?.limit ?? 10,
     total: data.meta?.total ?? data.data.length,
     totalPages: data.meta?.totalPages ?? 1,
+    typeTotal: data.meta?.typeTotal,
   };
   return result;
 }
@@ -222,4 +223,98 @@ export async function editExpense(id: string, input: EditExpenseInput) {
 export async function deleteTransaction(id: string) {
   const { data } = await api.delete<ApiResponse<Transaction>>(endpoints.transaction(id));
   return data.data;
+}
+
+// ---- Bulk import (TXN-09 / TXN-10) -----------------------------------------------------------
+
+const IMPORT_EXTENSION = ".xlsx";
+/** Keeps the blob URL alive long enough for every browser to start the download. */
+const BLOB_REVOKE_DELAY_MS = 1000;
+
+export interface ImportRowError {
+  /** Row number as shown in Excel. */
+  row: number;
+  /** Spreadsheet column to fix, when the problem belongs to one. */
+  column: string | null;
+  code: string;
+  message: string;
+}
+
+export interface ImportReport {
+  dryRun: boolean;
+  totalRows: number;
+  validRows: number;
+  importedRows: number;
+  incomeRows: number;
+  expenseRows: number;
+  /** Categories the import creates (or created), by name. */
+  newCategories: string[];
+  /** Subcategories the import creates (or created), as `Category › Name`. */
+  newSubcategories: string[];
+  /** Customers the import creates (or created), by name. */
+  newCustomers: string[];
+  /** Full counts; the name lists above are capped. */
+  newCategoryCount: number;
+  newSubcategoryCount: number;
+  newCustomerCount: number;
+  errorCount: number;
+  /** The first 100 errors, ordered by row. */
+  errors: ImportRowError[];
+}
+
+/**
+ * Client-side pre-check so an obviously wrong file never leaves the browser. The size limit is
+ * enforced by the server (one source of truth, `TRANSACTION_IMPORT_MAX_FILE_BYTES`); its
+ * message is shown when a file is too large.
+ */
+export function importFileError(file: Pick<File, "name" | "size">): string | null {
+  if (!file.name.toLowerCase().endsWith(IMPORT_EXTENSION)) {
+    return `Choose an Excel ${IMPORT_EXTENSION} file.`;
+  }
+  if (file.size === 0) return "The file is empty.";
+  return null;
+}
+
+export interface ImportTransactionsInput {
+  file: File;
+  /** Validate only: nothing is saved. */
+  dryRun: boolean;
+  /** One UUID per confirmed import, so a retry or double click cannot import twice. */
+  idempotencyKey: string;
+}
+
+export async function importTransactions({ file, dryRun, idempotencyKey }: ImportTransactionsInput) {
+  const form = new FormData();
+  form.set("file", file);
+  const { data } = await api.post<ApiResponse<ImportReport>>(endpoints.transactionsImport, form, {
+    params: dryRun ? { dryRun: true } : undefined,
+    headers: { "Content-Type": "multipart/form-data", "Idempotency-Key": idempotencyKey },
+  });
+  return data.data;
+}
+
+/** The file name the server suggests in Content-Disposition, if it sent one. */
+export function filenameFromDisposition(header: string | undefined): string | null {
+  const match = header ? /filename="?([^";]+)"?/i.exec(header) : null;
+  return match?.[1] ?? null;
+}
+
+export type ImportTemplateKind = "expense" | "income";
+
+/** Downloads the expense or income template through the authenticated client. */
+export async function downloadImportTemplate(kind: ImportTemplateKind): Promise<void> {
+  const response = await api.get<Blob>(endpoints.transactionsImportTemplate, {
+    params: { type: kind },
+    responseType: "blob",
+  });
+  const url = URL.createObjectURL(response.data);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download =
+    filenameFromDisposition(response.headers["content-disposition"]) ??
+    `${kind}-import-template.xlsx`;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), BLOB_REVOKE_DELAY_MS);
 }

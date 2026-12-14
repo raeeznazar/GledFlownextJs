@@ -1,29 +1,43 @@
 import { api } from '@/services/api/axios';
-import type { AnalyticsSummary, ApiEnvelope, TopCustomerRow, TrendsData } from '@/types/analytics';
+import type {
+  AnalyticsRangeQueryParams,
+  AnalyticsSummary,
+  ApiEnvelope,
+  TopCustomerRow,
+  TrendGranularity,
+  TrendsData,
+} from '@/types/analytics';
 
 // Analytics screens reuse the published analytics endpoints (paths carry the /api/v1 prefix).
 
 export const analyticsEndpoints = {
-  summary:
-    '/v1/analytics/summary?datePreset=this_month&compare=previous_period&metrics=grossRevenue,expenses,profit,margin,incomeCount',
-  monthlyTrend:
-    '/v1/analytics/trends?metrics=grossRevenue,expenses&granularity=month&datePreset=this_year',
-  weeklySales: '/v1/analytics/trends?metrics=grossRevenue&granularity=week&datePreset=this_month',
+  summaryBase: '/v1/analytics/summary',
+  trendsBase: '/v1/analytics/trends',
   topCustomers: '/v1/customers?sortBy=totalPurchases&sortOrder=desc&limit=6',
 } as const;
 
-export async function fetchAnalyticsSummary(): Promise<AnalyticsSummary> {
-  const { data } = await api.get<ApiEnvelope<AnalyticsSummary>>(analyticsEndpoints.summary);
+/** Summary stat cards for an arbitrary date-range option (the Analytics overview's filter). */
+export async function fetchAnalyticsSummaryForRange(
+  range: AnalyticsRangeQueryParams,
+): Promise<AnalyticsSummary> {
+  const { data } = await api.get<ApiEnvelope<AnalyticsSummary>>(analyticsEndpoints.summaryBase, {
+    params: {
+      ...range,
+      compare: 'previous_period',
+      metrics: 'grossRevenue,expenses,profit,margin,incomeCount',
+    },
+  });
   return data.data;
 }
 
-export async function fetchMonthlyTrend(): Promise<TrendsData> {
-  const { data } = await api.get<ApiEnvelope<TrendsData>>(analyticsEndpoints.monthlyTrend);
-  return data.data;
-}
-
-export async function fetchWeeklySales(): Promise<TrendsData> {
-  const { data } = await api.get<ApiEnvelope<TrendsData>>(analyticsEndpoints.weeklySales);
+/** Revenue-vs-expenses trend for an arbitrary date-range option and bucket size. */
+export async function fetchTrendForRange(
+  range: AnalyticsRangeQueryParams,
+  granularity: TrendGranularity,
+): Promise<TrendsData> {
+  const { data } = await api.get<ApiEnvelope<TrendsData>>(analyticsEndpoints.trendsBase, {
+    params: { ...range, granularity, metrics: 'grossRevenue,expenses' },
+  });
   return data.data;
 }
 
